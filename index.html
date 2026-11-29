@@ -1277,7 +1277,7 @@ SPELLS.push(
   {id:'libertamov',n:'Libertà di Movimento',l:4,t:'Azione • contatto • 1 ora',d:'Immune a paralisi e trattenimento magici, il terreno difficile non rallenta, ti liberi dalle prese con 1,5 m di movimento.'},
   {id:'divinaz',n:'Divinazione',l:4,t:'Azione • sé',r:1,d:'Una domanda su un evento dei prossimi 7 giorni, con una risposta veritiera. Incenso da 25 mo.'},
   {id:'controllacq',n:'Controllare Acqua',l:4,t:'Azione • 90 m',c:1,d:'Controlli l\'acqua in un cubo di 30 m: inondazioni, vortici, separare le acque.'},
-  {id:'localizzacr',n:'Localizza Creatura',l:4,t:'Azione • sé',c:1,d:'Percepisci la direzione di una creatura conosciuta entro 300 m. L\'acqua corrente la blocca.'},
+  {id:'localizzacr',n:'Localizza Creatura',l:4,t:'Azione • sé',c:1,d:'Percepisci la direzione di una creatura conosciuta entro 300 m. Il piombo la blocca.'},
   {id:'modellapietra',n:'Modellare Pietra',l:4,t:'Azione • contatto',d:'Dai la forma che vuoi a un blocco di pietra fino a 1,5 m: una porta, un passaggio, un\'arma.'}
 );
 Object.assign(INFO, {
@@ -1307,7 +1307,7 @@ Object.assign(INFO, {
     full:['Controlli l\'acqua in un cubo di 30 m di lato: puoi alzarne il livello, separarla per aprire un passaggio, deviarne il corso o creare un vortice.'],
     tip:'Contro i vampiri l\'acqua corrente è un\'arma: chiedi al master se un corso d\'acqua deviato conta come tale.'},
   localizzacr:{s:'Divinazione',ct:'Azione',rg:'Sé',cp:'V, S, M (pelo di un segugio)',du:'Concentrazione, fino a 1 ora',
-    full:['Percepisci la direzione di una creatura che conosci, entro 300 m. Puoi cercare anche il tipo di creatura più vicino.','Non funziona se tra te e la creatura scorre acqua corrente larga almeno 3 m.'],
+    full:['Percepisci la direzione di una creatura che conosci, entro 300 m. Puoi cercare anche il tipo di creatura più vicino.','Se la creatura si muove, senti anche la direzione del movimento.', 'Non la trova se ha un\'altra forma (per esempio Metamorfosi o Carne in Pietra) o se tra voi c\'è del piombo, anche sottile.'],
     tip:'Per ritrovare un compagno rapito o separato dal gruppo.'},
   modellapietra:{s:'Trasmutazione',ct:'Azione',rg:'Contatto',cp:'V, S, M (argilla morbida)',du:'Istantanea',
     full:['Tocchi un oggetto di pietra di taglia Media o inferiore, o una sezione di pietra fino a 1,5 m in ogni dimensione, e gli dai la forma che vuoi.','Puoi creare un\'arma, una statua, un baule, un passaggio in un muro sottile o sigillare una porta.'],
