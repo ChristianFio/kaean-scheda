@@ -550,7 +550,7 @@ ol.notes{list-style:none;margin:0;padding:0;counter-reset:nt}
         <dt>Fiamma Sacra</dt><dd>2d8+4 radiosi a 18 m, ignora la copertura. Il trucchetto a distanza.</dd>
         <dt>Scacciare + Bruciare</dt><dd>Non morti entro 9 m: 4d8 radiosi e scappano per 1 minuto.</dd>
         <dt>Parola Guaritrice</dt><dd>Azione bonus a 18 m: 2d4+7. Il modo migliore per rialzare chi è a 0 PF.</dd>
-        <dt>Preservare Vita</dt><dd>30 PF da dividere tra chi è Sanguinante entro 9 m.</dd>
+        <dt>Preservare Vita</dt><dd>35 PF da dividere tra chi è Sanguinante entro 9 m.</dd>
       </dl>
     </details>
     <details class="panel fold span2" open>
@@ -566,8 +566,8 @@ ol.notes{list-style:none;margin:0;padding:0;counter-reset:nt}
       <summary><h2>Se succede... fai così</h2></summary>
       <dl class="kv">
         <dt>Un compagno va a 0 PF</dt><dd>Parola Guaritrice (azione bonus) e poi il tuo trucchetto con l'azione. Rialzarlo vale più di curare chi è ancora in piedi.</dd>
-        <dt>Due o tre compagni Sanguinanti</dt><dd>Preservare Vita (30 PF) oppure Parola Guaritrice di Massa (fino a 6, 2d4+9 ciascuno).</dd>
-        <dt>Il tuo signore è nel mirino</dt><dd>Santuario su di lui (azione bonus): chi vuole colpirlo deve superare un TS di Saggezza CD 15.</dd>
+        <dt>Due o tre compagni Sanguinanti</dt><dd>Preservare Vita (35 PF) oppure Parola Guaritrice di Massa (fino a 6, 2d4+9 ciascuno).</dd>
+        <dt>Il tuo signore è nel mirino</dt><dd>Santuario su di lui (azione bonus): chi vuole colpirlo deve superare un TS di Saggezza CD 15. Finisce se lui attacca, lancia un incantesimo o fa danni: utile quando è a terra o in fuga.</dd>
         <dt>Arriva un vampiro</dt><dd>Protezione dal Bene e dal Male su chi è più esposto (niente charme, attacchi con svantaggio) e Luce Diurna se ce l'hai.</dd>
         <dt>Un incantatore nemico</dt><dd>Comando "Fermo" o Silenzio centrato su di lui.</dd>
         <dt>Kaean è a pochi PF</dt><dd>Cura Arborea dello scudo (azione bonus, 3d10, una volta al giorno), oppure Santuario su te stesso e ritirati di qualche metro. Guaritore Benedetto ti cura ogni volta che curi un altro.</dd>
@@ -989,7 +989,7 @@ const INFO = {
     tip:'Ottimo contro un boss che impone tiri salvezza (Strahd, streghe). Compete con Guardiani Spirituali per la concentrazione.'},
   sant:{s:'Abiurazione',ct:'Azione bonus',rg:'9 m',cp:'V, S, M (uno specchietto d\'argento)',du:'1 minuto',
     full:['Proteggi una creatura entro gittata.',`Quando un\'altra creatura cerca di colpire il protetto con un attacco o un incantesimo dannoso, prima deve fare un TS di Saggezza (CD ${DC}). Se fallisce, deve scegliere un altro bersaglio o perde l\'attacco o l\'incantesimo.`,'Non protegge dagli effetti ad area.','L\'incantesimo termina se il protetto fa un tiro per colpire, lancia un incantesimo o infligge danni.'],
-    tip:'Il tuo salvavita: lancialo su te stesso con l\'azione bonus quando sei isolato o con pochi PF, poi ritirati o cura con le azioni. Non richiede concentrazione.'},
+    tip:'Il tuo salvavita per fuggire: lancialo su te stesso con l\'azione bonus e poi Scatto o Disimpegno. Finisce appena lanci qualsiasi incantesimo, anche una cura: in quel caso perdi la protezione. Non richiede concentrazione.'},
   comando:{s:'Ammaliamento',ct:'Azione',rg:'18 m',cp:'V',du:'Istantanea',
     full:[`Dai un ordine di una parola a una creatura che vedi. Se fallisce un TS di Saggezza (CD ${DC}) esegue l\'ordine nel suo prossimo turno:`,'• Avvicinati: si muove verso di te per la via più breve;','• Lascia: lascia cadere ciò che tiene;','• Fuggi: si allontana da te nel modo più rapido;','• A terra: cade prona;','• Fermo: non si muove e non compie azioni né azioni bonus.','Il bersaglio deve capire la tua lingua. Contro i non morti chiedi conferma al master.'],
     up:'+1 bersaglio per ogni livello di slot sopra il 1°; i bersagli devono essere entro 9 m l\'uno dall\'altro.',
@@ -1121,8 +1121,8 @@ const RES_INFO = {
   turn:{n:'Scacciare Non Morti + Bruciare Non Morti',t:'Opzione di Canalizzare Divinità',meta:[['Tempo','Azione magica'],['Area','Non morti a tua scelta entro 9 m'],['TS',`Saggezza CD ${DC}`]],
     full:['Mostri il simbolo sacro e condanni i non morti. Ogni non morto a tua scelta entro 9 m che ti può vedere o sentire fa un TS di Saggezza.','Se fallisce è Spaventato e Incapacitato per 1 minuto e nei suoi turni cerca di allontanarsi il più possibile da te.','L\'effetto finisce prima su una creatura se subisce danni, oppure se tu diventi Incapacitato o muori.',`Bruciare Non Morti (livello 5): tiri ${M.sag}d8 (un dado per punto di modificatore di Saggezza) e ogni non morto che fallisce il TS subisce quei danni radiosi. Questi danni non interrompono l\'effetto di Scacciare.`],
     tip:'La risposta a un gruppo di zombi, scheletri o vampiri minori. Dopo, i compagni non devono colpire gli scacciati: concentratevi sugli altri e lasciate quelli per dopo.'},
-  preserve:{n:'Preservare Vita',t:'Opzione di Canalizzare Divinità (Dominio della Vita)',meta:[['Tempo','Azione magica'],['Gittata','9 m'],['Cura','30 PF da dividere']],
-    full:['Ripristini un numero di punti ferita pari a 5 × il tuo livello da chierico (30 per Kaean), divisi come vuoi tra creature Sanguinanti entro 9 m, compreso te.','Sanguinante significa avere metà dei punti ferita massimi o meno.','Questo effetto non può portare una creatura oltre la metà dei suoi punti ferita massimi.'],
+  preserve:{n:'Preservare Vita',t:'Opzione di Canalizzare Divinità (Dominio della Vita)',meta:[['Tempo','Azione magica'],['Gittata','9 m'],['Cura','35 PF da dividere']],
+    full:['Ripristini un numero di punti ferita pari a 5 × il tuo livello da chierico (35 per Kaean), divisi come vuoi tra creature Sanguinanti entro 9 m, compreso te.','Sanguinante significa avere metà dei punti ferita massimi o meno.','Questo effetto non può portare una creatura oltre la metà dei suoi punti ferita massimi.'],
     tip:'Quando due o tre compagni sono messi male nello stesso momento. Per rialzare uno solo a terra è meglio Parola Guaritrice.'},
   slots:{n:'Slot di incantesimo',t:'Incantesimi del chierico',meta:[['1° livello','4'],['2° livello','3'],['3° livello','3'],['4° livello','1']],
     full:['Ogni incantesimo di 1° livello o superiore consuma uno slot di livello pari o superiore. I trucchetti non consumano slot.','Uno slot di livello più alto potenzia molti incantesimi (per esempio Cura Ferite con slot di 3° cura 6d8+9).','Regola 2024: in un turno puoi spendere un solo slot, anche se hai l\'azione e l\'azione bonus libere.','Gli slot si recuperano tutti con un riposo lungo.','Gli incantesimi rituali (Individuazione del Magico, Silenzio) si possono lanciare senza slot impiegando 10 minuti in più.'],
@@ -1271,7 +1271,7 @@ Object.assign(INFO, {
 SPELLS.push(
   {id:'auravita',n:'Aura di Vita',l:4,t:'Azione • emanazione 9 m',c:1,dom:1,d:'Alleati entro 9 m: resistenza ai danni necrotici, PF massimi non riducibili, chi è a 0 PF recupera 1 PF a inizio turno.'},
   {id:'interdmorte',n:'Interdizione alla Morte',l:4,t:'Azione • contatto • 8 ore',dom:1,d:'La prima volta che il bersaglio scenderebbe a 0 PF resta a 1. Annulla anche un effetto di morte istantanea.'},
-  {id:'auravit',n:'Aura di Vitalità',l:3,t:'Azione • emanazione 9 m',c:1,d:'Per 1 minuto, ogni turno con l\'azione bonus curi 2d6 a una creatura nell\'aura (anche te).'},
+  {id:'auravit',n:'Aura di Vitalità',l:3,t:'Azione • emanazione 9 m',c:1,d:'Per 1 minuto curi 2d6 a una creatura nell\'aura quando la crei e all\'inizio di ogni tuo turno, senza azione bonus.'},
   {id:'guardfede',n:'Guardiano della Fede',l:4,t:'Azione • 9 m • 8 ore',d:`Un guardiano spettrale: i nemici che si avvicinano entro 3 m, TS Destrezza CD ${DC}, 20 radiosi (metà se riesce). Svanisce dopo 60 danni. Senza concentrazione.`},
   {id:'esilio',n:'Esilio',l:4,t:'Azione • 18 m',c:1,d:`TS Carisma CD ${DC} o il bersaglio sparisce in un semipiano per 1 minuto.`},
   {id:'libertamov',n:'Libertà di Movimento',l:4,t:'Azione • contatto • 1 ora',d:'Immune a paralisi e trattenimento magici, il terreno difficile non rallenta, ti liberi dalle prese con 1,5 m di movimento.'},
@@ -1288,9 +1288,9 @@ Object.assign(INFO, {
     full:['La prima volta che il bersaglio scenderebbe a 0 punti ferita, scende invece a 1 PF e l\'incantesimo termina.','Se il bersaglio subisce un effetto che lo ucciderebbe all\'istante senza fare danni, l\'effetto non ha luogo e l\'incantesimo termina.'],
     tip:'Al mattino su Kaean (o sul tuo signore) con l\'unico slot di 4°: 8 ore di assicurazione contro la caduta, senza concentrazione.'},
   auravit:{s:'Invocazione',ct:'Azione',rg:'Sé (emanazione di 9 m)',cp:'V',du:'Concentrazione, fino a 1 minuto',
-    full:['Un\'aura di energia curativa ti circonda per 9 m e si muove con te.','Finché dura, puoi usare l\'azione bonus per far recuperare 2d6 PF a una creatura nell\'aura, compreso te.'],
+    full:['Un\'aura di energia curativa ti circonda per 9 m e si muove con te.','Quando crei l\'aura e all\'inizio di ogni tuo turno finché dura, puoi far recuperare 2d6 PF a una creatura nell\'aura, compreso te. Non costa azioni.'],
     up:'+1d6 per ogni livello di slot sopra il 3°.',
-    tip:'Fuori dal combattimento è la cura più efficiente: con uno slot di 3° fai fino a 10 cure da 2d6, circa 70 PF da dividere nel gruppo. Disciplina della Vita aggiunge +5 alla prima cura, quella del turno in cui lo lanci.'},
+    tip:'Fuori dal combattimento è la cura più efficiente: con uno slot di 3° fai fino a 11 cure da 2d6, circa 75 PF da dividere nel gruppo. Disciplina della Vita aggiunge +5 solo alla prima cura. In combattimento lascia libera l\'azione bonus, ma occupa la concentrazione.'},
   guardfede:{s:'Evocazione',ct:'Azione',rg:'9 m',cp:'V',du:'8 ore',
     full:['Un guardiano spettrale di taglia Grande appare in uno spazio libero entro gittata e resta lì.',`Quando un nemico si muove entro 3 m da lui per la prima volta in un turno, o vi inizia il turno, fa un TS di Destrezza (CD ${DC}): 20 danni radiosi se fallisce, metà se riesce.`,'Il guardiano svanisce dopo aver inflitto 60 danni in totale. Non richiede concentrazione.'],
     tip:'Si somma ai Guardiani Spirituali. Mettilo davanti a una porta o accanto al tuo signore: chi si avvicina prende 20 radiosi.'},
@@ -1664,7 +1664,7 @@ function cdPanel(){
     <div class="resline"><div class="rl"><div class="rt"><b>Usi</b>${rinfo('cd')}</div><div class="muted">1 torna con il riposo breve</div></div><div class="seals">${cdSeals()}</div></div>
     <div class="resline"><div class="rl"><div class="rt"><b>Scintilla Divina</b>${rinfo('spark')}</div><div class="muted">2d8${fmt(M.sag)} entro 9 m</div></div><div class="btns"><button class="btn sm heal" data-a="spark-heal"${off}>Cura</button><button class="btn sm primary" data-a="spark-dmg"${off}>Danno</button></div></div>
     <div class="resline"><div class="rl"><div class="rt"><b>Scacciare Non Morti</b>${rinfo('turn')}</div><div class="muted">Entro 9 m, con Bruciare</div></div><button class="btn sm primary" data-a="turn"${off}>Tira ${M.sag}d8</button></div>
-    <div class="resline"><div class="rl"><div class="rt"><b>Preservare Vita</b>${rinfo('preserve')}</div><div class="muted">Ai Sanguinanti entro 9 m</div></div><button class="btn sm heal" data-a="preserve"${off}>30 PF</button></div>
+    <div class="resline"><div class="rl"><div class="rt"><b>Preservare Vita</b>${rinfo('preserve')}</div><div class="muted">Ai Sanguinanti entro 9 m</div></div><button class="btn sm heal" data-a="preserve"${off}>35 PF</button></div>
   </div>`;
 }
 function slotPanel(){
@@ -1679,7 +1679,7 @@ const TURN_GUIDE = [
   ['Turno 1', 'Azione: Guardiani Spirituali, poi avanza verso i nemici. Se arriva un gruppo di non morti, apri con Scacciare Non Morti.'],
   ['Turni successivi', 'Azione: Parola Radiosa se hai un nemico adiacente, altrimenti Fiamma Sacra. Resta vicino ai nemici e al tuo signore.'],
   ['Un compagno a 0 PF', 'Azione bonus: Parola Guaritrice, poi il trucchetto con l\'azione.'],
-  ['Più compagni Sanguinanti', 'Preservare Vita (30 PF da dividere) oppure Parola Guaritrice di Massa.'],
+  ['Più compagni Sanguinanti', 'Preservare Vita (35 PF da dividere) oppure Parola Guaritrice di Massa.'],
   ['Il tuo signore nel mirino', 'Azione bonus: Santuario su di lui.'],
   ['Kaean a pochi PF', 'Azione bonus: Cura Arborea dello scudo (3d10), una volta al giorno.'],
   ['Senza slot', 'Scintilla Divina: cura o danno senza spendere slot.'],
@@ -2261,7 +2261,7 @@ document.addEventListener('click', e => {
     case 'spark-heal': if (spendCd()) rollDmg('Scintilla Divina: cura', `2d8+${M.sag}`, {suffix:'PF a una creatura entro 9 m'}); break;
     case 'spark-dmg': if (spendCd()) rollDmg('Scintilla Divina: danno', `2d8+${M.sag}`, {suffix:`radiosi o necrotici • TS Cos CD ${DC}, metà se riesce`}); break;
     case 'turn': if (spendCd()) rollDmg('Scacciare Non Morti: Bruciare', `${M.sag}d8`, {suffix:`radiosi • Scacciare: TS Sag CD ${DC}, chi fallisce è Spaventato e Incapacitato`}); break;
-    case 'preserve': if (spendCd()){ show('Preservare Vita', 30, 'PF da ripartire tra creature Sanguinanti entro 9 m, fino a metà dei loro PF massimi', ''); commit(); } break;
+    case 'preserve': if (spendCd()){ show('Preservare Vita', 35, 'PF da ripartire tra creature Sanguinanti entro 9 m, fino a metà dei loro PF massimi', ''); commit(); } break;
     case 'hd': if (S.hd < HD_MAX){ S.hd += 1; const r = rollExpr(`1d8+${M.cos}`); const v = Math.max(1, r.total); S.hp.cur = Math.min(maxHp(), S.hp.cur + v); show('Dado Vita', v, r.text + ' • curati', ''); commit(); } break;
     case 'inspuse': if (S.insp > 0){ useInsp = !useInsp; render(); } break;
     case 'insp+': S.insp += 1; commit(); break;
