@@ -227,6 +227,12 @@ button.fact{border:1px solid var(--ink-2);background:rgba(255,250,235,.6)}
 textarea{display:block;width:100%;min-height:46vh;border:1px solid var(--rule);background:#fbf4e3;border-radius:6px;padding:12px;line-height:1.5;resize:vertical}
 .debt{font-family:var(--display);font-weight:700;font-size:2rem;line-height:1;color:var(--wax)}
 .story p,.fold p,.fold li{max-width:66ch}
+.mapwrap{position:relative;overflow:auto;-webkit-overflow-scrolling:touch;border:1px solid #2a140c;border-radius:6px;box-shadow:0 0 0 3px rgba(10,6,8,.85);background:#1a1210;cursor:zoom-in;touch-action:pan-x pan-y pinch-zoom}
+.mapwrap img{display:block;width:100%;height:auto}
+.mapwrap.zoom{max-height:72vh;cursor:zoom-out}
+.mapwrap.zoom img{width:260%;max-width:none}
+.maplegend{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 18px;margin:14px 0 0;padding:0;list-style:none}
+.maplegend b{display:inline-block;min-width:2em;font-family:var(--body);color:var(--wax)}
 details.fold > summary{list-style:none;cursor:pointer}
 details.fold > summary::-webkit-details-marker{display:none}
 details.fold > summary h2{margin:0;min-height:44px}
@@ -579,6 +585,14 @@ ol.notes{list-style:none;margin:0;padding:0;counter-reset:nt}
       <summary><h2>Errori da evitare</h2></summary>
       <ul><li><b>Curare "a gocce"</b> chi è ancora in piedi: meglio far danni e rialzare chi cade.</li><li><b>Lanciare un'altra concentrazione</b> (Benedizione, Silenzio, Protezione dal Bene e dal Male) mentre hai i Guardiani: li perdi.</li><li><b>Usare Cura Ferite in combattimento</b>: costa l'azione. Tienila per dopo lo scontro o per un'emergenza.</li><li><b>Colpire i non morti scacciati</b> con i Guardiani: i danni rompono l'effetto e tornano all'attacco.</li><li><b>Restare troppo lontano</b>: Parola Guaritrice arriva a 18 m, Preservare Vita solo a 9 m.</li></ul>
     </details>
+  </section>
+  <section id="tab-map" class="grid" hidden>
+    <div class="panel span2">
+      <h2>Vallaki <a class="btn sm" style="text-decoration:none" href="vallaki.jpg" target="_blank" rel="noopener">Schermo intero</a></h2>
+      <div class="mapwrap" id="mapwrap" data-a="mapzoom" role="button" aria-label="Ingrandisci la mappa di Vallaki"><img src="vallaki.jpg" alt="Mappa di Vallaki con i 12 luoghi numerati" loading="lazy" width="1312" height="1199"></div>
+      <p class="muted" style="margin:8px 0 0">Tocca la mappa per ingrandirla e trascinala per spostarti; ritocca per tornare alla vista intera.</p>
+      <ol class="maplegend"><li><b>01</b> Chiesa di Sant'Andral</li><li><b>02</b> Locanda dell'Acqua Dolce</li><li><b>03</b> Villa del Barone</li><li><b>04</b> Wachterhaus</li><li><b>05</b> Negozio Fabbricante di Bare</li><li><b>06</b> Giocattoli Blinsky</li><li><b>07</b> Piazza Cittadina</li><li><b>08</b> Torre Arcana</li><li><b>09</b> Caserma Principale della Guardia</li><li><b>10</b> Locanda Bacio della Strega</li><li><b>11</b> Bottega la Fiala Incantata</li><li><b>12</b> Bottega il Tesoro dell'Arcanista</li></ol>
+    </div>
   </section>
   <section id="tab-story" class="grid" hidden>
     <div class="panel story span2">
@@ -1345,8 +1359,8 @@ const fresh = () => ({
 
 let S = load();
 const AC = 21, SPEED = '9 m', PASSIVE = 17;
-const TABS = {combat:['combat'], spells:['spells','grim'], sheet:['sheet','feat','inv'], diary:['notes','guide','story']};
-const SUB_LBL = {spells:'Preparati', grim:'Grimorio', sheet:'Prove', feat:'Privilegi', inv:'Zaino', notes:'Note', guide:'Guida', story:'Storia'};
+const TABS = {combat:['combat'], spells:['spells','grim'], sheet:['sheet','feat','inv'], diary:['notes','map','guide','story']};
+const SUB_LBL = {spells:'Preparati', grim:'Grimorio', sheet:'Prove', feat:'Privilegi', inv:'Zaino', notes:'Note', map:'Mappe', guide:'Guida', story:'Storia'};
 let tab = 'combat', sub = {spells:'spells', sheet:'sheet', diary:'notes'};
 let rollMode = 'norm', useInsp = false;
 let openSpell = null, spellLvl = {}, spellTarget = {};
@@ -2203,6 +2217,13 @@ document.addEventListener('click', e => {
     case 'fullscreen': toggleFs(); break;
     case 'close': closeSheet(); render(); break;
     case 'qnote': openSheet('qnote'); break;
+    case 'mapzoom': {
+      const z = !b.classList.contains('zoom'), r = b.getBoundingClientRect();
+      const fx = e.clientX ? (e.clientX - r.left) / r.width : .5, fy = e.clientY ? (e.clientY - r.top) / r.height : .5;
+      b.classList.toggle('zoom', z); b.setAttribute('aria-label', z ? 'Riduci la mappa' : 'Ingrandisci la mappa di Vallaki');
+      if (z){ const img = b.firstElementChild; b.scrollLeft = fx * img.offsetWidth - b.clientWidth / 2; b.scrollTop = fy * img.offsetHeight - b.clientHeight / 2; }
+      break;
+    }
     case 'rec': if (recOn) recEnd(true); else recStart(); break;
     case 'recsave': recEnd(true); break;
     case 'reccancel': recEnd(false); recFinal = ''; recInterim = ''; break;
