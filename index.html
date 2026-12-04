@@ -221,6 +221,10 @@ button.fact{border:1px solid var(--ink-2);background:rgba(255,250,235,.6)}
 .coins{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 .coins label{display:grid;justify-items:center;gap:2px;font-size:.82rem;color:var(--ink-2)}
 .coins input,.addform input,.expr input{width:100%;min-width:0;min-height:46px;border:1px solid var(--rule);background:#fbf4e3;border-radius:6px;padding:6px 8px}
+.cointx{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.cointx input,.cointx select{width:100%;min-width:0;min-height:46px;border:1px solid var(--rule);background:#fbf4e3;border-radius:6px;padding:6px 8px;font:inherit;color:var(--ink)}
+.cointx .btn{min-height:46px}
+.txmsg{min-height:1.3em;margin:8px 0 0;font-size:.9rem}
 .coins input{text-align:center;font-size:1.15rem;font-weight:700;padding:6px 2px}
 .addform{display:grid;grid-template-columns:1fr 76px;gap:8px}
 .addform .full{grid-column:1/-1}
@@ -515,8 +519,14 @@ ol.notes{list-style:none;margin:0;padding:0;counter-reset:nt}
   <section id="tab-inv" class="grid" hidden>
     <div class="panel inv"><h2>Equipaggiamento <small id="invcount"></small></h2><div id="invlist"></div></div>
     <div class="panel">
-      <h2>Monete</h2>
+      <h2>Monete <small id="cointot"></small></h2>
       <div class="coins" id="coins"></div>
+      <div class="cointx">
+        <input type="number" inputmode="numeric" min="1" id="tx-amt" placeholder="Quantità" aria-label="Quantità di monete">
+        <select id="tx-coin" aria-label="Tipo di moneta"><option value="mr">Rame (mr)</option><option value="ma">Argento (ma)</option><option value="me">Electrum (me)</option><option value="mo" selected>Oro (mo)</option><option value="mp">Platino (mp)</option></select>
+        <button class="btn" data-a="txsub">− Spendi</button><button class="btn primary" data-a="txadd">+ Ricevi</button>
+      </div>
+      <p class="txmsg muted" id="txmsg" aria-live="polite"></p>
       <h3>Aggiungi un oggetto</h3>
       <form class="addform" id="addform">
         <input id="add-name" placeholder="Nome" required class="full" aria-label="Nome dell'oggetto">
@@ -1926,6 +1936,35 @@ function renderInv(){
     c.dataset.ok = 1;
   }
   c.querySelectorAll('input').forEach(inp => { if (document.activeElement !== inp) inp.value = S.coins[inp.dataset.coin] || 0; });
+  const cp = Object.keys(COIN_CP).reduce((t, k) => t + (S.coins[k] || 0) * COIN_CP[k], 0);
+  document.getElementById('cointot').textContent = `totale ${Math.floor(cp / 100).toLocaleString('it-IT')} mo${cp % 100 ? ' e spiccioli' : ''}`;
+}
+// Coins: spend or receive; spending breaks larger coins and returns change when needed
+const COIN_CP = {mr:1, ma:10, me:50, mo:100, mp:1000}, COIN_N = {mr:'mr', ma:'ma', me:'me', mo:'mo', mp:'mp'};
+let coinUndo = null;
+function giveChange(c, cp){
+  for (const k of ['mp','mo','ma','mr']){ if (COIN_CP[k] > cp && k !== 'mr') continue; const q = Math.floor(cp / COIN_CP[k]); c[k] = (c[k] || 0) + q; cp -= q * COIN_CP[k]; }
+}
+function spendCoins(k, x){
+  const c = Object.assign({mr:0,ma:0,me:0,mo:0,mp:0}, S.coins), tot = Object.keys(COIN_CP).reduce((t, j) => t + (c[j] || 0) * COIN_CP[j], 0);
+  let need = x * COIN_CP[k];
+  if (need > tot) return null;
+  const use = Math.min(c[k], x); c[k] -= use; need -= use * COIN_CP[k];
+  const order = Object.keys(COIN_CP).sort((a, b) => COIN_CP[a] - COIN_CP[b]);
+  for (const j of order.filter(j => COIN_CP[j] > COIN_CP[k])){ while (need > 0 && c[j] > 0){ c[j]--; need -= COIN_CP[j]; } }
+  for (const j of order.filter(j => COIN_CP[j] < COIN_CP[k]).reverse()){ while (need > 0 && c[j] > 0){ c[j]--; need -= COIN_CP[j]; } }
+  if (need < 0) giveChange(c, -need);
+  return c;
+}
+function coinTx(sign){
+  const amt = parseInt(document.getElementById('tx-amt').value, 10), k = document.getElementById('tx-coin').value, msg = document.getElementById('txmsg');
+  if (!(amt > 0)){ msg.textContent = 'Scrivi quante monete.'; return; }
+  const before = Object.assign({}, S.coins);
+  if (sign > 0) S.coins[k] = (S.coins[k] || 0) + amt;
+  else { const c = spendCoins(k, amt); if (!c){ msg.textContent = `Non hai abbastanza monete per ${amt} ${COIN_N[k]}.`; return; } S.coins = c; }
+  coinUndo = before; document.getElementById('tx-amt').value = '';
+  msg.innerHTML = `${sign > 0 ? 'Ricevute' : 'Spese'} ${amt} ${COIN_N[k]}. <button class="btn sm" data-a="txundo">Annulla</button>`;
+  commit();
 }
 // Notes: an ordered list of points; drafts stay on this device until added or saved
 let editNote = null, editDraft = null, editFocus = false;
@@ -2224,6 +2263,9 @@ document.addEventListener('click', e => {
     case 'fullscreen': toggleFs(); break;
     case 'close': closeSheet(); render(); break;
     case 'qnote': openSheet('qnote'); break;
+    case 'txadd': coinTx(1); break;
+    case 'txsub': coinTx(-1); break;
+    case 'txundo': if (coinUndo){ S.coins = coinUndo; coinUndo = null; document.getElementById('txmsg').textContent = 'Movimento annullato.'; commit(); } break;
     case 'mapzoom': {
       const z = !b.classList.contains('zoom'), r = b.getBoundingClientRect();
       const fx = e.clientX ? (e.clientX - r.left) / r.width : .5, fy = e.clientY ? (e.clientY - r.top) / r.height : .5;
