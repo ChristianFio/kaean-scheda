@@ -232,6 +232,7 @@ textarea{display:block;width:100%;min-height:46vh;border:1px solid var(--rule);b
 .mapwrap.zoom{max-height:72vh;cursor:zoom-out}
 .mapwrap.zoom img{width:260%;max-width:none}
 .maplegend{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 18px;margin:14px 0 0;padding:0;list-style:none}
+.maplegend.plain li::before{content:'•';margin-right:8px;color:var(--wax)}
 .maplegend b{display:inline-block;min-width:2em;font-family:var(--body);color:var(--wax)}
 details.fold > summary{list-style:none;cursor:pointer}
 details.fold > summary::-webkit-details-marker{display:none}
@@ -588,9 +589,15 @@ ol.notes{list-style:none;margin:0;padding:0;counter-reset:nt}
   </section>
   <section id="tab-map" class="grid" hidden>
     <div class="panel span2">
+      <h2>Barovia <a class="btn sm" style="text-decoration:none" href="barovia.jpg" target="_blank" rel="noopener">Schermo intero</a></h2>
+      <div class="mapwrap" data-a="mapzoom" data-name="Barovia" role="button" aria-label="Ingrandisci la mappa di Barovia"><img src="barovia.jpg" alt="Mappa della valle di Barovia" loading="lazy" width="1687" height="1083"></div>
+      <p class="muted" style="margin:8px 0 0">Un esagono della mappa equivale a circa 400 m.</p>
+      <ul class="maplegend plain"><li>Villaggio di Barovia</li><li>Vallaki</li><li>Krezk</li><li>Lago Zarovich</li><li>Lago Baratok</li><li>Cascate di Tser</li><li>Stagno di Tser</li><li>Lago Luna</li><li>Monte Ghakis</li><li>Monte Baratok</li><li>Vecchia Strada di Svalich</li><li>Boschi di Svalich</li></ul>
+    </div>
+    <div class="panel span2">
       <h2>Vallaki <a class="btn sm" style="text-decoration:none" href="vallaki.jpg" target="_blank" rel="noopener">Schermo intero</a></h2>
-      <div class="mapwrap" id="mapwrap" data-a="mapzoom" role="button" aria-label="Ingrandisci la mappa di Vallaki"><img src="vallaki.jpg" alt="Mappa di Vallaki con i 12 luoghi numerati" loading="lazy" width="1312" height="1199"></div>
-      <p class="muted" style="margin:8px 0 0">Tocca la mappa per ingrandirla e trascinala per spostarti; ritocca per tornare alla vista intera.</p>
+      <div class="mapwrap" data-a="mapzoom" data-name="Vallaki" role="button" aria-label="Ingrandisci la mappa di Vallaki"><img src="vallaki.jpg" alt="Mappa di Vallaki con i 12 luoghi numerati" loading="lazy" width="1312" height="1199"></div>
+      <p class="muted" style="margin:8px 0 0">Tocca una mappa per ingrandirla e trascinala per spostarti; ritocca per tornare alla vista intera.</p>
       <ol class="maplegend"><li><b>01</b> Chiesa di Sant'Andral</li><li><b>02</b> Locanda dell'Acqua Dolce</li><li><b>03</b> Villa del Barone</li><li><b>04</b> Wachterhaus</li><li><b>05</b> Negozio Fabbricante di Bare</li><li><b>06</b> Giocattoli Blinsky</li><li><b>07</b> Piazza Cittadina</li><li><b>08</b> Torre Arcana</li><li><b>09</b> Caserma Principale della Guardia</li><li><b>10</b> Locanda Bacio della Strega</li><li><b>11</b> Bottega la Fiala Incantata</li><li><b>12</b> Bottega il Tesoro dell'Arcanista</li></ol>
     </div>
   </section>
@@ -2220,7 +2227,7 @@ document.addEventListener('click', e => {
     case 'mapzoom': {
       const z = !b.classList.contains('zoom'), r = b.getBoundingClientRect();
       const fx = e.clientX ? (e.clientX - r.left) / r.width : .5, fy = e.clientY ? (e.clientY - r.top) / r.height : .5;
-      b.classList.toggle('zoom', z); b.setAttribute('aria-label', z ? 'Riduci la mappa' : 'Ingrandisci la mappa di Vallaki');
+      b.classList.toggle('zoom', z); b.setAttribute('aria-label', z ? 'Riduci la mappa' : 'Ingrandisci la mappa di ' + b.dataset.name);
       if (z){ const img = b.firstElementChild; b.scrollLeft = fx * img.offsetWidth - b.clientWidth / 2; b.scrollTop = fy * img.offsetHeight - b.clientHeight / 2; }
       break;
     }
