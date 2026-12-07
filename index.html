@@ -239,6 +239,28 @@ textarea{display:block;width:100%;min-height:46vh;border:1px solid var(--rule);b
 .maplegend.plain li::before{content:'•';margin-right:8px;color:var(--wax)}
 .maplegend b{display:inline-block;min-width:2em;font-family:var(--body);color:var(--wax)}
 details.fold > summary{list-style:none;cursor:pointer}
+.chrhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.chrhead p{margin:0;flex:1 1 220px}
+.deadline{display:flex;align-items:center;gap:14px;margin-top:12px;padding:10px 14px;border:1px solid rgba(138,28,28,.45);border-radius:8px;background:rgba(138,28,28,.07)}
+.deadline b{font-family:var(--body);font-size:2.2rem;line-height:1;color:var(--wax)}
+.chr p,.chr li{max-width:70ch}
+.chr h3{margin:14px 0 4px}
+.chr ul{margin:4px 0 0;padding-left:1.2em}
+.chr li{margin:3px 0}
+.cfilter{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.cfilter .btn[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.cpeople{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.cperson{padding:8px 10px;border:1px solid var(--rule);border-left:4px solid var(--ink-2);border-radius:6px;background:rgba(255,250,235,.45)}
+.cperson.Alleato{border-left-color:#4c7a45}.cperson.Ostile{border-left-color:var(--wax)}.cperson.Ambiguo{border-left-color:var(--gilt)}
+.cperson h4{margin:0;font-size:1rem}
+.cperson .who{margin:0 0 4px;font-size:.88rem;color:var(--ink-2)}
+.cperson p{margin:0;font-size:.95rem}
+.cpill{float:right;margin-left:6px;font-size:.75rem;color:var(--ink-2)}
+.cmoments{list-style:none;padding:0!important}
+.cmoments li{display:grid;grid-template-columns:5.5em 1fr;gap:2px 10px;padding:6px 0;border-bottom:1px solid var(--rule)}
+.cmoments li span{color:var(--ink-2);font-size:.88rem}
+.cmoments li i{grid-column:2;font-style:normal;color:var(--ink-2);font-size:.92rem}
+.cmoments li.recent b{color:var(--wax)}
 details.fold > summary::-webkit-details-marker{display:none}
 details.fold > summary h2{margin:0;min-height:44px}
 details.fold > summary h2::after{content:"";flex:0 0 auto;width:9px;height:9px;margin:0 6px 3px 0;border-right:2px solid var(--wax);border-bottom:2px solid var(--wax);transform:rotate(45deg);transition:transform .15s}
@@ -597,6 +619,7 @@ ol.notes{list-style:none;margin:0;padding:0;counter-reset:nt}
       <ul><li><b>Curare "a gocce"</b> chi è ancora in piedi: meglio far danni e rialzare chi cade.</li><li><b>Lanciare un'altra concentrazione</b> (Benedizione, Silenzio, Protezione dal Bene e dal Male) mentre hai i Guardiani: li perdi.</li><li><b>Usare Cura Ferite in combattimento</b>: costa l'azione. Tienila per dopo lo scontro o per un'emergenza.</li><li><b>Colpire i non morti scacciati</b> con i Guardiani: i danni rompono l'effetto e tornano all'attacco.</li><li><b>Restare troppo lontano</b>: Parola Guaritrice arriva a 18 m, Preservare Vita solo a 9 m.</li></ul>
     </details>
   </section>
+  <section id="tab-chron" class="grid" hidden></section>
   <section id="tab-map" class="grid" hidden>
     <div class="panel span2">
       <h2>Barovia <a class="btn sm" style="text-decoration:none" href="barovia.jpg" target="_blank" rel="noopener">Schermo intero</a></h2>
@@ -1376,8 +1399,8 @@ const fresh = () => ({
 
 let S = load();
 const AC = 21, SPEED = '9 m', PASSIVE = 17;
-const TABS = {combat:['combat'], spells:['spells','grim'], sheet:['sheet','feat','inv'], diary:['notes','map','guide','story']};
-const SUB_LBL = {spells:'Preparati', grim:'Grimorio', sheet:'Prove', feat:'Privilegi', inv:'Zaino', notes:'Note', map:'Mappe', guide:'Guida', story:'Storia'};
+const TABS = {combat:['combat'], spells:['spells','grim'], sheet:['sheet','feat','inv'], diary:['notes','chron','map','guide','story']};
+const SUB_LBL = {spells:'Preparati', grim:'Grimorio', sheet:'Prove', feat:'Privilegi', inv:'Zaino', notes:'Note', chron:'Cronaca', map:'Mappe', guide:'Guida', story:'Storia'};
 let tab = 'combat', sub = {spells:'spells', sheet:'sheet', diary:'notes'};
 let rollMode = 'norm', useInsp = false;
 let openSpell = null, spellLvl = {}, spellTarget = {};
@@ -2034,6 +2057,52 @@ function renderRec(){
     <div class="btns"><button class="btn sm primary" data-a="recsave">Salva nota</button><button class="btn sm" data-a="recwrite">Correggi a mano</button><button class="btn sm" data-a="reccancel">Annulla</button></div>`;
 }
 function addNote(x){ if (!Array.isArray(S.noteList)) S.noteList = []; S.noteList.push({id:uid(), x, t:Date.now()}); }
+// Chronicle: the group's session summary, read live from the shared diary site
+const CHRON_URL = 'https://giordanoale.github.io/strahd/', CHRON_KEY = 'kaean-sheet-v1:cronaca';
+let chron = (() => { try { return JSON.parse(localStorage.getItem(CHRON_KEY)) || null; } catch (e) { return null; } })();
+let chronAt = 0, chronBusy = false, chronErr = '', chronFilter = 'Tutti', chronQuery = '';
+const cmd = s => esc(s || '').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+function loadChron(force){
+  if (chronBusy || (!force && Date.now() - chronAt < 300000)) return;
+  chronBusy = true; chronErr = '';
+  fetch(CHRON_URL + 'data.json', {cache:'no-store'}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(d => { chron = d; chronAt = Date.now(); try { localStorage.setItem(CHRON_KEY, JSON.stringify(d)); } catch (e) {} })
+    .catch(() => { chronErr = chron ? 'Non riesco ad aggiornare: mostro l\'ultima versione salvata.' : 'Non riesco a caricare la cronaca: serve la connessione.'; })
+    .finally(() => { chronBusy = false; if (cur() === 'chron') renderChron(); });
+}
+function chronPeople(){
+  const q = chronQuery.trim().toLowerCase();
+  const list = (chron.persone || []).filter(p => (chronFilter === 'Tutti' || p[2] === chronFilter) && (!q || p.join(' ').toLowerCase().includes(q)));
+  return list.map(p => `<article class="cperson ${esc(p[2])}"><span class="cpill">${esc(p[2])}</span><h4>${esc(p[0])}</h4><p class="who">${esc(p[1])}</p><p>${cmd(p[3])}</p></article>`).join('') || '<p class="muted">Nessuna persona trovata.</p>';
+}
+function renderChron(){
+  loadChron(false);
+  const el = document.getElementById('tab-chron');
+  const top = `<div class="panel span2"><h2>Cronaca del gruppo <button class="btn sm" data-a="chronload"${chronBusy ? ' disabled' : ''}>${chronBusy ? 'Carico…' : 'Aggiorna'}</button></h2>
+    <div class="chrhead"><p class="muted">${chron ? `Ultima sessione: <b>${esc(chron.ultimaSessione)}</b>. Diario aggiornato il ${esc(chron.aggiornato)}.` : 'Riassunto delle sessioni tenuto dal gruppo.'}</p><a class="btn sm" style="text-decoration:none;color:var(--ink)" href="${CHRON_URL}" target="_blank" rel="noopener">Apri il diario completo</a></div>
+    ${chronErr ? `<p class="muted" style="color:var(--wax)">${esc(chronErr)}</p>` : ''}
+    ${chron && chron.scadenza ? `<div class="deadline"><b>${esc(chron.scadenza.giorni)}</b><span>${esc(chron.scadenza.testo)}${chron.scadenza.dal ? ` (dal ${esc(chron.scadenza.dal)})` : ''}</span></div>` : ''}</div>`;
+  if (!chron){ el.innerHTML = top; return; }
+  const u = chron.ultima || {}, last = (chron.momenti || []).length ? chron.momenti[chron.momenti.length - 1][0] : '';
+  const keep = Array.from(el.querySelectorAll('details[data-k]')).reduce((o, d) => (o[d.dataset.k] = d.open, o), {});
+  const op = (k, def) => (k in keep ? keep[k] : def) ? ' open' : '';
+  const qFocus = document.activeElement && document.activeElement.id === 'chronq';
+  el.innerHTML = top + `
+    <details class="panel fold span2 chr" data-k="last"${op('last', true)}><summary><h2>Dove eravamo rimasti</h2></summary>
+      <p>${cmd(u.intro)}</p>${(u.capitoli || []).map(c => `<h3>${esc(c.titolo)}</h3><p>${cmd(c.testo)}</p>${c.lista ? `<ul>${c.lista.map(x => `<li>${cmd(x)}</li>`).join('')}</ul>` : ''}`).join('')}</details>
+    <details class="panel fold span2 chr" data-k="todo"${op('todo', true)}><summary><h2>Cosa fare ora</h2></summary>
+      ${(chron.cosaFare || []).map(g => `<h3>${esc(g.titolo)}${g.nota ? ` <small class="muted">(${esc(g.nota)})</small>` : ''}</h3><ul>${g.voci.map(v => `<li>${cmd(v)}</li>`).join('')}</ul>`).join('')}</details>
+    <details class="panel fold span2 chr" data-k="people"${op('people', false)}><summary><h2>Persone <small>${(chron.persone || []).length}</small></h2></summary>
+      <input id="chronq" type="search" placeholder="Cerca un nome, un luogo…" aria-label="Cerca tra le persone" value="${esc(chronQuery)}" style="width:100%;min-height:44px;padding:6px 10px;border:1px solid var(--rule);border-radius:6px;background:#fbf4e3">
+      <div class="cfilter" role="group" aria-label="Filtra per atteggiamento">${['Tutti','Alleato','Ambiguo','Neutrale','Ostile'].map(f => `<button class="btn sm" data-a="chronf" data-f="${f}" aria-pressed="${chronFilter === f}">${f}</button>`).join('')}</div>
+      <div class="cpeople" id="chronpeople">${chronPeople()}</div></details>
+    <details class="panel fold span2 chr" data-k="moments"${op('moments', false)}><summary><h2>Momenti chiave</h2></summary>
+      <ul class="cmoments">${(chron.momenti || []).map(m => `<li class="${m[0] === last ? 'recent' : ''}"><span>${esc(m[0])}</span><b>${esc(m[1])}</b><i>${esc(m[2])}</i></li>`).join('')}</ul></details>
+    <details class="panel fold span2 chr" data-k="story"${op('story', false)}><summary><h2>La storia finora</h2></summary>
+      ${(chron.storia || []).map(s => `<h3>${esc(s.titolo)}</h3><p>${cmd(s.testo)}</p>`).join('')}</details>
+    <p class="muted span2" style="margin:0 4px">I dati arrivano dal diario del gruppo: nomi e cifre segnati come "probabile" o "incerto" vanno confermati al tavolo.</p>`;
+  if (qFocus){ const q = document.getElementById('chronq'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+}
 function renderNotes(){
   const el = document.getElementById('notelist'); if (!el) return;
   const L = Array.isArray(S.noteList) ? S.noteList : (S.noteList = []), n = L.length;
@@ -2165,7 +2234,7 @@ function render(){
   renderHeader(); renderNav();
   const c = cur();
   if (c === 'combat') renderCombat(); else if (c === 'spells') renderSpells(); else if (c === 'grim') renderGrim();
-  else if (c === 'sheet') renderSheet(); else if (c === 'inv') renderInv(); else if (c === 'notes') renderNotes();
+  else if (c === 'sheet') renderSheet(); else if (c === 'inv') renderInv(); else if (c === 'notes') renderNotes(); else if (c === 'chron') renderChron();
   renderSheetUI(false); renderResult(); applyTurnFilter();
 }
 
@@ -2263,6 +2332,8 @@ document.addEventListener('click', e => {
     case 'fullscreen': toggleFs(); break;
     case 'close': closeSheet(); render(); break;
     case 'qnote': openSheet('qnote'); break;
+    case 'chronload': loadChron(true); renderChron(); break;
+    case 'chronf': chronFilter = b.dataset.f; document.querySelectorAll('[data-a="chronf"]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); document.getElementById('chronpeople').innerHTML = chronPeople(); break;
     case 'txadd': coinTx(1); break;
     case 'txsub': coinTx(-1); break;
     case 'txundo': if (coinUndo){ S.coins = coinUndo; coinUndo = null; document.getElementById('txmsg').textContent = 'Movimento annullato.'; commit(); } break;
@@ -2429,6 +2500,7 @@ document.addEventListener('input', e => {
   else if (el.id === 'notenew'){ try { localStorage.setItem(DRAFT_KEY, el.value); } catch (er) {} }
   else if (el.id === 'noteedit') editDraft = el.value;
   else if (el.id === 'qntext'){ qnDraft = el.value; saveQn(); }
+  else if (el.id === 'chronq'){ chronQuery = el.value; document.getElementById('chronpeople').innerHTML = chronPeople(); }
   else if (el.dataset.coin){ S.coins[el.dataset.coin] = Math.max(0, parseInt(el.value, 10) || 0); commit(); }
 });
 document.addEventListener('keydown', e => {
