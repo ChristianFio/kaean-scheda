@@ -2222,8 +2222,12 @@ function spendCd(){ if (S.cd >= CD_MAX) return false; S.cd += 1; return true; }
 function setConc(name){
   S.conc = name; S.concCheck = 0;
 }
+// Spells whose costly component is consumed: the cast needs one in the pack
+const CONSUMED = {pbm:{re:/acqua santa/i, n:'un\'acqua santa (25 mo)'}, rinascita:{re:/diamante/i, n:'un diamante da 300 mo'}};
 function castSpell(sp, L){
   if (SLOT_MAX[L] - (S.slots[L] || 0) <= 0) return;
+  const comp = CONSUMED[sp.id], compItem = comp && S.items.find(i => comp.re.test(i.n) && i.q > 0);
+  if (comp && !compItem){ show(sp.n, '—', `Serve ${comp.n}, che l'incantesimo consuma: nello zaino non ne hai.`, ''); commit(); return; }
   S.slots[L] = (S.slots[L] || 0) + 1;
   if (sp.c) setConc(sp.n);
   if (sp.id === 'guardiani') S.sgLvl = L;
@@ -2250,9 +2254,9 @@ function castSpell(sp, L){
   } else {
     show(`${sp.n} (${L}°)`, '✓', `Slot di ${L}° speso${sp.c?' • concentrazione attiva':''}`, '');
   }
-  if (sp.id === 'rinascita'){
-    const dia = S.items.find(i => /diamante/i.test(i.n) && i.q > 0);
-    if (dia) dia.q -= 1;
+  if (compItem){
+    compItem.q -= 1;
+    if (S.log[0]) S.log[0].detail += ` • ${compItem.n} consumata, ne restano ${compItem.q}`;
   }
   commit();
 }
