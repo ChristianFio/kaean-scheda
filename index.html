@@ -289,7 +289,7 @@ details.fold[open] > summary{margin-bottom:12px}
 .result.flash .sealn{animation:stamp .34s cubic-bezier(.2,.9,.3,1.25)}
 .dicefly{position:fixed;left:0;top:0;z-index:200;width:64px;height:64px;pointer-events:none;opacity:0;filter:drop-shadow(0 6px 10px rgba(0,0,0,.55))}
 .dicefly svg{display:block;width:100%;height:100%}
-.dicefly.go{animation:dicethrow .62s cubic-bezier(.25,.7,.35,1) forwards}
+.dicefly.go{animation:dicethrow 1.8s cubic-bezier(.3,.6,.35,1) forwards}
 @keyframes dicethrow{
   0%{opacity:0;transform:translate(var(--sx),var(--sy)) rotate(0) scale(1.3)}
   12%{opacity:1}
@@ -1485,7 +1485,7 @@ async function flush(){
 // External sync (Firebase Realtime Database REST) for the public link.
 const FB_URL = 'https://kaean-scheda-default-rtdb.europe-west1.firebasedatabase.app';
 // Installed app: check whether a newer page was published and offer a reload
-const BUILD = '2026-12-13c';
+const BUILD = '2026-12-13d';
 let updAt = 0;
 function checkUpdate(){
   if (location.protocol === 'file:' || Date.now() - updAt < 60000) return;
@@ -2128,21 +2128,24 @@ function renderResult(){
 // Dice throw: a d20 flies onto the seal while the number tumbles, then the result is stamped
 let rollTimer = null;
 function rollAnim(r, t, l){
-  clearInterval(rollTimer);
+  clearTimeout(rollTimer);
   const fin = l.total, top = Math.max(20, Math.abs(fin) + 6), fly = document.getElementById('dicefly');
   const box = t.getBoundingClientRect();
   fly.style.setProperty('--sx', (innerWidth * .78) + 'px'); fly.style.setProperty('--sy', (innerHeight * .35) + 'px');
   fly.style.setProperty('--tx', (box.left + box.width / 2 - 32) + 'px'); fly.style.setProperty('--ty', (box.top + box.height / 2 - 32) + 'px');
   fly.classList.remove('go'); void fly.offsetWidth; fly.classList.add('go');
   r.classList.remove('flash'); r.classList.add('rolling'); document.body.classList.add('rolling');
-  const t0 = performance.now();
-  rollTimer = setInterval(() => {
-    if (performance.now() - t0 > 560){
-      clearInterval(rollTimer); t.textContent = fin; r.classList.remove('rolling'); document.body.classList.remove('rolling');
+  const t0 = performance.now(), DUR = 1650;
+  const tick = () => {
+    const k = (performance.now() - t0) / DUR;
+    if (k >= 1){
+      t.textContent = fin; r.classList.remove('rolling'); document.body.classList.remove('rolling');
       void r.offsetWidth; r.classList.add('flash'); return;
     }
     t.textContent = 1 + Math.floor(Math.random() * top);
-  }, 60);
+    rollTimer = setTimeout(tick, 55 + 230 * k * k);
+  };
+  tick();
 }
 
 // Sheets
