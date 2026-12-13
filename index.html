@@ -1479,7 +1479,7 @@ async function flush(){
 // External sync (Firebase Realtime Database REST) for the public link.
 const FB_URL = 'https://kaean-scheda-default-rtdb.europe-west1.firebasedatabase.app';
 // Installed app: check whether a newer page was published and offer a reload
-const BUILD = '2026-12-13i';
+const BUILD = '2026-12-13j';
 let updAt = 0;
 function checkUpdate(){
   if (location.protocol === 'file:' || Date.now() - updAt < 60000) return;
@@ -2772,8 +2772,9 @@ document.addEventListener('input', e => {
   else if (el.id === 'noteedit') editDraft = el.value;
   else if (el.id === 'qntext'){ qnDraft = el.value; saveQn(); }
   else if (el.id === 'chronq'){ chronQuery = el.value; document.getElementById('chronpeople').innerHTML = chronPeople(); }
-  else if (el.dataset.coin){ S.coins[el.dataset.coin] = Math.max(0, parseInt(el.value, 10) || 0); commit(); }
+  else if (el.dataset.coin){ if (el.value.trim() === '') return; S.coins[el.dataset.coin] = Math.max(0, parseInt(el.value, 10) || 0); commit(); }
 });
+document.addEventListener('focusout', e => { const el = e.target; if (el.dataset && el.dataset.coin && el.value.trim() === '') el.value = S.coins[el.dataset.coin] || 0; });
 document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter'){
     if (e.target.id === 'notenew'){ e.preventDefault(); document.getElementById('noteform').requestSubmit(); return; }
