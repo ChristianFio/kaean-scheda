@@ -1480,7 +1480,7 @@ async function flush(){
 // External sync (Firebase Realtime Database REST) for the public link.
 const FB_URL = 'https://kaean-scheda-default-rtdb.europe-west1.firebasedatabase.app';
 // Installed app: check whether a newer page was published and offer a reload
-const BUILD = '2026-12-13k';
+const BUILD = '2026-12-13m';
 let updAt = 0;
 function checkUpdate(){
   if (location.protocol === 'file:' || Date.now() - updAt < 60000) return;
@@ -2160,8 +2160,8 @@ function d10Geometry(T){
   return g;
 }
 function dieGeometry(T, sides){
-  const g = sides === 4 ? new T.TetrahedronGeometry(1.15) : sides === 6 ? new T.BoxGeometry(1.25, 1.25, 1.25)
-    : sides === 8 ? new T.OctahedronGeometry(1.05) : sides === 10 ? d10Geometry(T)
+  const g = sides === 4 ? new T.TetrahedronGeometry(1.35) : sides === 6 ? new T.BoxGeometry(1.25, 1.25, 1.25)
+    : sides === 8 ? new T.OctahedronGeometry(1.22) : sides === 10 ? d10Geometry(T)
     : sides === 12 ? new T.DodecahedronGeometry(1.05) : new T.IcosahedronGeometry(1.08);
   return g.index ? g.toNonIndexed() : g;
 }
@@ -2178,6 +2178,9 @@ function dieFaces(T, g){
   faces.forEach(f => {
     f.c = f.pts.reduce((s, v) => s.add(v), new T.Vector3()).divideScalar(f.pts.length);
     f.r = Math.min(...f.pts.map(v => v.distanceTo(f.c)));
+    const u0 = f.pts[0].clone().sub(f.c).normalize(), v0 = new T.Vector3().crossVectors(f.n, u0);
+    const ring = f.pts.slice().sort((a, b) => { const da = a.clone().sub(f.c), db = b.clone().sub(f.c); return Math.atan2(da.dot(v0), da.dot(u0)) - Math.atan2(db.dot(v0), db.dot(u0)); });
+    f.ir = Math.min(...ring.map((a, k) => { const b = ring[(k + 1) % ring.length], ab = b.clone().sub(a); return f.c.clone().sub(a).cross(ab).length() / ab.length(); }));
     let far = f.pts.reduce((m, v) => v.distanceTo(f.c) > m.distanceTo(f.c) ? v : m, f.pts[0]);
     if (f.pts.length === 4){ const nb = f.pts.filter(v => v !== far).reduce((m, v) => v.distanceTo(far) < m.distanceTo(far) ? v : m); far = far.clone().add(nb).multiplyScalar(.5); }
     f.up = new T.Vector3().subVectors(far, f.c).projectOnPlane(f.n).normalize();
@@ -2187,9 +2190,21 @@ function dieFaces(T, g){
 function numTex(T, txt){
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const x = c.getContext('2d');
-  x.font = `700 ${String(txt).length > 2 ? 52 : 70}px Georgia,serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = `700 ${String(txt).length > 2 ? 44 : String(txt).length > 1 ? 60 : 72}px Georgia,serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
   x.fillStyle = '#f8ebc8'; x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 6; x.fillText(txt, 64, 70);
   if (txt === 6 || txt === 9){ x.fillRect(44, 104, 40, 6); }
+  const t = new T.CanvasTexture(c); t.anisotropy = 4; return t;
+}
+// d4: each corner carries a number, written on the three faces that meet there; the top corner is the roll
+function d4Tex(T, f, d4){
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d'), z = f.n, y = f.up, xa = new T.Vector3().crossVectors(y, z), k = 64 / f.r;
+  x.font = '700 34px Georgia,serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#f8ebc8';
+  x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 5;
+  f.pts.forEach(p => {
+    const vi = d4.verts.findIndex(q => q.distanceTo(p) < 1e-4), d = p.clone().sub(f.c), lx = d.dot(xa), ly = d.dot(y);
+    x.save(); x.translate(64 + lx * k * .55, 64 - ly * k * .55); x.rotate(Math.atan2(lx, ly)); x.fillText(d4.nums[vi], 0, 0); x.restore();
+  });
   const t = new T.CanvasTexture(c); t.anisotropy = 4; return t;
 }
 function setupD3(T){
@@ -2200,22 +2215,23 @@ function setupD3(T){
   ren.setPixelRatio(Math.min(2, devicePixelRatio || 1));
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(35, 1, .1, 100);
   cam.position.set(0, 0, 10);
-  scene.add(new T.AmbientLight(0xffffff, .45));
-  const key = new T.DirectionalLight(0xfff1d6, 1.1); key.position.set(3, 5, 8); scene.add(key);
-  const rim = new T.PointLight(0xd9a441, .8, 30); rim.position.set(-4, -2, 5); scene.add(rim);
+  scene.add(new T.HemisphereLight(0xfff4e0, 0x1a0808, .32));
+  const key = new T.DirectionalLight(0xfff1d6, .95); key.position.set(9, 14, 2); scene.add(key);
+  const fill = new T.DirectionalLight(0xb8c8ff, .22); fill.position.set(-8, 6, -6); scene.add(fill);
+  const rim = new T.PointLight(0xd9a441, .45, 40); rim.position.set(-6, 4, 8); scene.add(rim);
   d3 = {T, cv, ren, scene, cam, dice: []};
   return d3;
 }
-function buildDie(D, g, faces, nums){
+function buildDie(D, g, faces, nums, d4){
   const T = D.T, grp = new T.Group();
-  const mat = new T.MeshStandardMaterial({color: 0x8a1a1a, roughness: .45, metalness: .25, flatShading: true, emissive: 0x2a0000, transparent: true});
+  const mat = new T.MeshStandardMaterial({color: 0x6a0d0d, roughness: .32, metalness: .2, flatShading: true, emissive: 0x100000, transparent: true});
   grp.add(new T.Mesh(g, mat));
   const edgeMat = new T.LineBasicMaterial({color: 0xe7c77a, transparent: true});
   grp.add(new T.LineSegments(new T.EdgesGeometry(g, 20), edgeMat));
   const labMats = [edgeMat];
   faces.forEach((f, i) => {
-    const s = Math.max(.32, f.r * (String(nums[i]).length > 2 ? 1.5 : 1.25));
-    const lm = new T.MeshBasicMaterial({map: numTex(T, nums[i]), transparent: true, depthWrite: false}); labMats.push(lm);
+    const s = d4 ? f.r * 2 : f.ir * (String(nums[i]).length > 1 ? 2.4 : 2.2);
+    const lm = new T.MeshBasicMaterial({map: d4 ? d4Tex(T, f, d4) : numTex(T, nums[i]), transparent: true, depthWrite: false}); labMats.push(lm);
     const lab = new T.Mesh(new T.PlaneGeometry(s, s), lm);
     lab.position.copy(f.c).addScaledVector(f.n, .012);
     const z = f.n.clone(), y = f.up.clone(), x = new T.Vector3().crossVectors(y, z);
@@ -2223,11 +2239,18 @@ function buildDie(D, g, faces, nums){
     grp.add(lab);
   });
   grp.userData = {mat, labMats};
+  if (!D.shadowTex){
+    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(0,0,0,.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+    D.shadowTex = new T.CanvasTexture(c);
+  }
+  const sh = new T.Mesh(new T.PlaneGeometry(2.6, 2.6), new T.MeshBasicMaterial({map: D.shadowTex, transparent: true, depthWrite: false}));
+  sh.rotation.x = -Math.PI / 2; grp.userData.shadow = sh; D.scene.add(sh);
   D.scene.add(grp); D.dice.push(grp);
   return grp;
 }
 function clearDice(D){
-  D.dice.forEach(grp => { D.scene.remove(grp); grp.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material){ if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); });
+  D.dice.forEach(grp => { if (grp.userData.shadow){ D.scene.remove(grp.userData.shadow); grp.userData.shadow.geometry.dispose(); grp.userData.shadow.material.dispose(); } D.scene.remove(grp); grp.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material){ if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); });
   D.dice = [];
 }
 function convexOf(C, faces, scale){
@@ -2318,7 +2341,15 @@ function roll3d(r, t, l, fin){
     const nums = d.faces.map((f, i) => i + 1), top = sim.tops[j];
     if (d.v <= d.faces.length){ const k = nums.indexOf(d.v); [nums[k], nums[top]] = [nums[top], nums[k]]; }
     else nums[top] = d.v;
-    const grp = buildDie(D, d.g, d.faces, nums); grp.scale.setScalar(scale); return grp;
+    let d4 = null;
+    if (d.sides === 4){
+      const verts = []; d.faces.forEach(f => f.pts.forEach(p => { if (!verts.some(q => q.distanceTo(p) < 1e-4)) verts.push(p); }));
+      const q = new T.Quaternion(sim.frames[sim.frames.length - 1][j][3], sim.frames[sim.frames.length - 1][j][4], sim.frames[sim.frames.length - 1][j][5], sim.frames[sim.frames.length - 1][j][6]);
+      const ys = verts.map(v => v.clone().applyQuaternion(q).y), topV = ys.indexOf(Math.max(...ys)), vn = [1, 2, 3, 4];
+      const kv = vn.indexOf(d.v); if (kv >= 0) [vn[kv], vn[topV]] = [vn[topV], vn[kv]];
+      d4 = {verts, nums: vn};
+    }
+    const grp = buildDie(D, d.g, d.faces, nums, d4); grp.scale.setScalar(scale); return grp;
   });
   r.classList.remove('flash'); r.classList.add('rolling'); document.body.classList.add('rolling'); t.textContent = '·';
   D.cv.classList.add('on');
@@ -2350,6 +2381,7 @@ function roll3d(r, t, l, fin){
       t.textContent = fin; r.classList.remove('rolling'); document.body.classList.remove('rolling');
       void r.offsetWidth; r.classList.add('flash'); return;
     }
+    dice.forEach(grp => { const s = grp.userData.shadow; s.position.set(grp.position.x, .01, grp.position.z); const k = Math.max(.25, 1 - grp.position.y / 8); s.scale.setScalar(grp.scale.x * k); s.material.opacity = k * (grp.userData.mat.opacity); });
     D.ren.render(D.scene, D.cam);
     rollRaf = requestAnimationFrame(frame);
   };
