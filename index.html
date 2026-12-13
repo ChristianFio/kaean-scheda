@@ -1495,7 +1495,7 @@ async function flush(){
 // External sync (Firebase Realtime Database REST) for the public link.
 const FB_URL = 'https://kaean-scheda-default-rtdb.europe-west1.firebasedatabase.app';
 // Installed app: check whether a newer page was published and offer a reload
-const BUILD = '2026-12-13p';
+const BUILD = '2026-12-13q';
 let updAt = 0;
 function checkUpdate(){
   if (location.protocol === 'file:' || Date.now() - updAt < 60000) return;
@@ -2182,7 +2182,38 @@ function d10Geometry(T){
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
   return g;
 }
+const D6H = .64;
+function roundedCube(T){
+  const g = new T.BoxGeometry(1, 1, 1, 10, 10, 10), p = g.attributes.position, v = new T.Vector3(), rr = .16, lim = .5 - rr;
+  for (let i = 0; i < p.count; i++){
+    v.fromBufferAttribute(p, i);
+    const inner = new T.Vector3(Math.max(-lim, Math.min(lim, v.x)), Math.max(-lim, Math.min(lim, v.y)), Math.max(-lim, Math.min(lim, v.z)));
+    const d = v.clone().sub(inner); if (d.lengthSq() > 0) d.normalize().multiplyScalar(rr);
+    v.copy(inner).add(d).multiplyScalar(D6H * 2); p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals(); return g;
+}
+// d6 faces in pairs (+x,-x,+y,-y,+z,-z): opposite faces are i ^ 1
+function cubeFaces(T){
+  const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+  const faces = dirs.map(d => {
+    const n = new T.Vector3(...d), c = n.clone().multiplyScalar(D6H), up = Math.abs(n.y) > .5 ? new T.Vector3(0, 0, -1) : new T.Vector3(0, 1, 0);
+    const side = new T.Vector3().crossVectors(up, n), pts = [[1,1],[1,-1],[-1,-1],[-1,1]].map(([a, b]) => c.clone().addScaledVector(up, a * D6H).addScaledVector(side, b * D6H));
+    return {n, c, up, pts, r: D6H * Math.SQRT2, ir: D6H};
+  });
+  faces.cube = true; return faces;
+}
+function pipTex(T, v){
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  const P = {1:[[64,64]], 2:[[34,34],[94,94]], 3:[[34,34],[64,64],[94,94]], 4:[[34,34],[94,34],[34,94],[94,94]], 5:[[34,34],[94,34],[64,64],[34,94],[94,94]], 6:[[34,30],[94,30],[34,64],[94,64],[34,98],[94,98]]}[v] || [];
+  P.forEach(([px, py]) => {
+    const g = x.createRadialGradient(px - 3, py - 3, 1, px, py, 12); g.addColorStop(0, '#fffaf0'); g.addColorStop(1, '#d9c9a3');
+    x.fillStyle = g; x.beginPath(); x.arc(px, py, v === 1 ? 15 : 11.5, 0, Math.PI * 2); x.fill();
+  });
+  const t = new T.CanvasTexture(c); t.anisotropy = 4; return t;
+}
 function dieGeometry(T, sides){
+  if (sides === 6) return roundedCube(T);
   const g = sides === 4 ? new T.TetrahedronGeometry(1.35) : sides === 6 ? new T.BoxGeometry(1.25, 1.25, 1.25)
     : sides === 8 ? new T.OctahedronGeometry(1.22) : sides === 10 ? d10Geometry(T)
     : sides === 12 ? new T.DodecahedronGeometry(1.05) : new T.IcosahedronGeometry(1.08);
@@ -2247,14 +2278,14 @@ function setupD3(T){
 }
 function buildDie(D, g, faces, nums, d4){
   const T = D.T, grp = new T.Group();
-  const mat = new T.MeshStandardMaterial({color: 0x6a0d0d, roughness: .32, metalness: .2, flatShading: true, emissive: 0x100000, transparent: true});
+  const mat = new T.MeshStandardMaterial({color: 0x6a0d0d, roughness: .32, metalness: .2, flatShading: !faces.cube, emissive: 0x100000, transparent: true});
   grp.add(new T.Mesh(g, mat));
   const edgeMat = new T.LineBasicMaterial({color: 0xe7c77a, transparent: true});
-  grp.add(new T.LineSegments(new T.EdgesGeometry(g, 20), edgeMat));
+  if (!faces.cube) grp.add(new T.LineSegments(new T.EdgesGeometry(g, 20), edgeMat));
   const labMats = [edgeMat];
   faces.forEach((f, i) => {
-    const s = d4 ? f.r * 2 : f.ir * (String(nums[i]).length > 1 ? 2.4 : 2.2);
-    const lm = new T.MeshBasicMaterial({map: d4 ? d4Tex(T, f, d4) : numTex(T, nums[i]), transparent: true, depthWrite: false}); labMats.push(lm);
+    const s = faces.cube ? D6H * 1.9 : d4 ? f.r * 2 : f.ir * (String(nums[i]).length > 1 ? 2.4 : 2.2);
+    const lm = new T.MeshBasicMaterial({map: faces.cube ? pipTex(T, nums[i]) : d4 ? d4Tex(T, f, d4) : numTex(T, nums[i]), transparent: true, depthWrite: false}); labMats.push(lm);
     const lab = new T.Mesh(new T.PlaneGeometry(s, s), lm);
     lab.position.copy(f.c).addScaledVector(f.n, .012);
     const z = f.n.clone(), y = f.up.clone(), x = new T.Vector3().crossVectors(y, z);
@@ -2277,6 +2308,7 @@ function clearDice(D){
   D.dice = [];
 }
 function convexOf(C, faces, scale){
+  if (faces.cube) return new C.Box(new C.Vec3(D6H * scale, D6H * scale, D6H * scale));
   const verts = [], idx = [];
   faces.forEach(f => {
     const u = f.up, v = new THREE.Vector3().crossVectors(f.n, u);
@@ -2356,13 +2388,18 @@ function roll3d(r, t, l, fin){
   const a = onGround(W * .05, H * .2), b = onGround(W * .95, H * .58);
   const box = {x0: a.x, x1: b.x, z0: a.z, z1: b.z};
   const scale = Math.max(.6, Math.min(1.1, (box.x1 - box.x0) / (list.length > 2 ? 9 : 7)));
-  const set = list.map(d => { const g = dieGeometry(T, d.sides); return {...d, g, faces: dieFaces(T, g)}; });
+  const set = list.map(d => { const g = dieGeometry(T, d.sides); return {...d, g, faces: d.sides === 6 ? cubeFaces(T) : dieFaces(T, g)}; });
   const sim = simulateThrow(C, set, scale, box);
   clearDice(D);
   const dice = set.map((d, j) => {
     // the face that ends on top carries the number really rolled, from the start of the throw
     const nums = d.faces.map((f, i) => i + 1), top = sim.tops[j];
-    if (d.v <= d.faces.length){ const k = nums.indexOf(d.v); [nums[k], nums[top]] = [nums[top], nums[k]]; }
+    if (d.faces.cube && d.v >= 1 && d.v <= 6){
+      const rest = [1,2,3,4,5,6].filter(x => x !== d.v && x !== 7 - d.v), pairs = [rest[0], rest.find(x => x !== 7 - rest[0])];
+      nums[top] = d.v; nums[top ^ 1] = 7 - d.v;
+      [0, 2, 4].filter(k => k !== (top & ~1)).forEach((k, m) => { nums[k] = pairs[m]; nums[k + 1] = 7 - pairs[m]; });
+    }
+    else if (d.v <= d.faces.length){ const k = nums.indexOf(d.v); [nums[k], nums[top]] = [nums[top], nums[k]]; }
     else nums[top] = d.v;
     let d4 = null;
     if (d.sides === 4){
