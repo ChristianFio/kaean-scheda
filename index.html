@@ -1479,7 +1479,7 @@ async function flush(){
 // External sync (Firebase Realtime Database REST) for the public link.
 const FB_URL = 'https://kaean-scheda-default-rtdb.europe-west1.firebasedatabase.app';
 // Installed app: check whether a newer page was published and offer a reload
-const BUILD = '2026-12-13f';
+const BUILD = '2026-12-13h';
 let updAt = 0;
 function checkUpdate(){
   if (location.protocol === 'file:' || Date.now() - updAt < 60000) return;
@@ -2133,15 +2133,15 @@ function dieSvg(sides){
   return `<svg viewBox="0 0 100 100"><style>polygon,rect{fill:#8a1a1a;stroke:#e7c77a;stroke-width:3;stroke-linejoin:round}.i{fill:#a52727;stroke-width:2.5}.e{fill:none;stroke:#e7c77a;stroke-width:2}</style>${face}<text id="dfnum" x="50" y="${ty}" text-anchor="middle" font-size="26" font-weight="700" fill="#f8ebc8" font-family="Georgia,serif"></text></svg>`;
 }
 // 3D dice: three.js is loaded lazily; without it the flat animation is used
-const THREE_URL = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+const THREE_URL = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js', CANNON_URL = 'https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.6.2/cannon.min.js';
 let threeP = null, d3 = null;
+const loadScript = (src, ok) => new Promise((res, rej) => {
+  if (ok()) return res();
+  const s = document.createElement('script'); s.src = src; s.async = true;
+  s.onload = () => ok() ? res() : rej(); s.onerror = rej; document.head.appendChild(s);
+});
 function loadThree(){
-  if (window.THREE) return Promise.resolve(window.THREE);
-  if (!threeP) threeP = new Promise((ok, ko) => {
-    const s = document.createElement('script'); s.src = THREE_URL; s.async = true;
-    s.onload = () => window.THREE ? ok(window.THREE) : ko(); s.onerror = () => { threeP = null; ko(); };
-    document.head.appendChild(s);
-  });
+  if (!threeP) threeP = Promise.all([loadScript(THREE_URL, () => window.THREE), loadScript(CANNON_URL, () => window.CANNON)]).catch(e => { threeP = null; throw e; });
   return threeP;
 }
 setTimeout(() => loadThree().catch(() => {}), 2500);
@@ -2205,77 +2205,104 @@ function setupD3(T){
   d3 = {T, cv, ren, scene, cam, die: null};
   return d3;
 }
-function buildDie(D, sides, fin, multi){
+function buildDie(D, g, faces, nums){
   const T = D.T;
-  if (D.die){ D.scene.remove(D.die); D.die.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material){ if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
-  const g = dieGeometry(T, sides), faces = dieFaces(T, g), grp = new T.Group();
+  if (D.die){ D.scene.remove(D.die); D.die.traverse(o => { if (o.geometry && o.geometry !== g) o.geometry.dispose(); if (o.material){ if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
+  const grp = new T.Group();
   const mat = new T.MeshStandardMaterial({color: 0x8a1a1a, roughness: .45, metalness: .25, flatShading: true, emissive: 0x2a0000});
-  grp.add(new T.Mesh(g, mat));
+  const body = new T.Mesh(g, mat); body.castShadow = true; grp.add(body);
   grp.add(new T.LineSegments(new T.EdgesGeometry(g, 20), new T.LineBasicMaterial({color: 0xe7c77a})));
-  const n = faces.length;
-  let target = 0;
-  faces.forEach((f, i) => { f.num = i + 1; });
-  if (!multi && fin >= 1 && fin <= n) target = fin - 1;
-  else faces[0].num = fin;
-  faces.forEach(f => {
-    const s = Math.max(.32, f.r * (String(f.num).length > 2 ? 1.5 : 1.25));
-    const lab = new T.Mesh(new T.PlaneGeometry(s, s), new T.MeshBasicMaterial({map: numTex(T, f.num), transparent: true, depthWrite: false}));
+  faces.forEach((f, i) => {
+    const s = Math.max(.32, f.r * (String(nums[i]).length > 2 ? 1.5 : 1.25));
+    const lab = new T.Mesh(new T.PlaneGeometry(s, s), new T.MeshBasicMaterial({map: numTex(T, nums[i]), transparent: true, depthWrite: false}));
     lab.position.copy(f.c).addScaledVector(f.n, .012);
-    const m = new T.Matrix4();
     const z = f.n.clone(), y = f.up.clone(), x = new T.Vector3().crossVectors(y, z);
-    m.makeBasis(x, y, z); lab.quaternion.setFromRotationMatrix(m);
+    lab.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, z));
     grp.add(lab);
   });
-  // orientation that shows the target face to the camera, upright
-  const f = faces[target], q1 = new T.Quaternion().setFromUnitVectors(f.n, new T.Vector3(0, 0, 1));
-  const up = f.up.clone().applyQuaternion(q1), q2 = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), Math.atan2(up.x, up.y));
-  const tilt = new T.Quaternion().setFromEuler(new T.Euler(-.32, .38, 0));
-  grp.userData.target = tilt.multiply(q2.multiply(q1));
   grp.userData.mat = mat;
   D.scene.add(grp); D.die = grp;
   return grp;
 }
+// Physics: throw the die on an invisible table the size of the screen and record every step
+function simulateThrow(C, faces, scale, box){
+  const verts = [], idx = [];
+  faces.forEach(f => {
+    const u = f.up, v = new THREE.Vector3().crossVectors(f.n, u);
+    const ring = f.pts.slice().sort((a, b) => {
+      const da = a.clone().sub(f.c), db = b.clone().sub(f.c);
+      return Math.atan2(da.dot(v), da.dot(u)) - Math.atan2(db.dot(v), db.dot(u));
+    });
+    idx.push(ring.map(p => {
+      let k = verts.findIndex(q => q.distanceTo(p) < 1e-4);
+      if (k < 0){ verts.push(p); k = verts.length - 1; }
+      return k;
+    }));
+  });
+  const world = new C.World(); world.gravity.set(0, -38, 0); world.allowSleep = true;
+  world.broadphase = new C.NaiveBroadphase(); world.solver.iterations = 14;
+  const mDie = new C.Material(), mTab = new C.Material();
+  world.addContactMaterial(new C.ContactMaterial(mDie, mTab, {friction: .26, restitution: .5}));
+  const plane = (pos, axis, ang) => { const b = new C.Body({mass: 0, material: mTab}); b.addShape(new C.Plane()); b.position.set(...pos); b.quaternion.setFromAxisAngle(new C.Vec3(...axis), ang); world.addBody(b); };
+  plane([0, 0, 0], [1, 0, 0], -Math.PI / 2);
+  plane([box.x0, 0, 0], [0, 1, 0], Math.PI / 2); plane([box.x1, 0, 0], [0, 1, 0], -Math.PI / 2);
+  plane([0, 0, box.z0], [0, 1, 0], 0); plane([0, 0, box.z1], [0, 1, 0], Math.PI);
+  const shape = new C.ConvexPolyhedron(verts.map(p => new C.Vec3(p.x * scale, p.y * scale, p.z * scale)), idx);
+  const die = new C.Body({mass: 1, material: mDie, linearDamping: .06, angularDamping: .1, sleepSpeedLimit: .4, sleepTimeLimit: .25});
+  die.addShape(shape);
+  die.position.set(box.x1 - 1.6 * scale - .4, 3 * scale + 1.5, box.z1 - 1.6 * scale - .4);
+  die.quaternion.setFromEuler(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+  die.velocity.set(-(18 + Math.random() * 8), 3 + Math.random() * 3, -(10 + Math.random() * 8));
+  die.angularVelocity.set((Math.random() - .5) * 44, (Math.random() - .5) * 44, (Math.random() - .5) * 44);
+  world.addBody(die);
+  const frames = [], dt = 1 / 60;
+  for (let i = 0; i < 60 * 7; i++){
+    world.step(dt);
+    frames.push([die.position.x, die.position.y, die.position.z, die.quaternion.x, die.quaternion.y, die.quaternion.z, die.quaternion.w]);
+    if (die.sleepState === C.Body.SLEEPING && i > 60 * 1.2) break;
+  }
+  const last = frames[frames.length - 1], q = new THREE.Quaternion(last[3], last[4], last[5], last[6]);
+  let top = 0, best = -2;
+  faces.forEach((f, i) => { const y = f.n.clone().applyQuaternion(q).y; if (y > best){ best = y; top = i; } });
+  return {frames, top};
+}
 function roll3d(r, t, l, fin, sides, face){
-  const D = setupD3(window.THREE), T = D.T;
+  const D = setupD3(window.THREE), T = D.T, C = window.CANNON;
   const W = innerWidth, H = innerHeight;
   D.ren.setSize(W, H, false); D.cv.style.width = W + 'px'; D.cv.style.height = H + 'px';
-  D.cam.aspect = W / H; D.cam.updateProjectionMatrix();
-  const visH = 2 * 10 * Math.tan(T.MathUtils.degToRad(17.5)), visW = visH * D.cam.aspect;
-  const toW = (px, py) => new T.Vector3((px / W - .5) * visW, -(py / H - .5) * visH, 0);
-  const die = buildDie(D, sides, face === null ? fin : face, face === null), S = Math.min(.62, Math.max(.42, 150 / (H / visH) / 1.1 * .5 * 1.6));
-  die.scale.setScalar(S);
-  const start = toW(W + 120, H * .18), land = toW(W / 2, H * .4);
-  const axis = new T.Vector3(Math.random() - .5, Math.random() - .5, Math.random() - .5).normalize();
-  const spin = new T.Quaternion().setFromEuler(new T.Euler(Math.random() * 6, Math.random() * 6, Math.random() * 6));
-  die.quaternion.copy(spin);
+  D.cam.aspect = W / H; D.cam.fov = 40; D.cam.position.set(0, 22, 8); D.cam.lookAt(0, 0, 0); D.cam.updateProjectionMatrix(); D.cam.updateMatrixWorld(true);
+  // table bounds: where the visible screen meets the ground plane
+  const ray = new T.Raycaster(), ground = new T.Plane(new T.Vector3(0, 1, 0), 0);
+  const onGround = (px, py, yLevel = 0) => { ray.setFromCamera(new T.Vector2(px / W * 2 - 1, -(py / H) * 2 + 1), D.cam); const p = new T.Vector3(); ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -yLevel), p); return p; };
+  const a = onGround(W * .05, H * .2), b = onGround(W * .95, H * .58);
+  const box = {x0: a.x, x1: b.x, z0: a.z, z1: b.z};
+  const g = dieGeometry(T, sides), faces = dieFaces(T, g);
+  const scale = Math.max(.75, Math.min(1.1, (box.x1 - box.x0) / 7));
+  const sim = simulateThrow(C, faces, scale, box);
+  const nums = faces.map((f, i) => i + 1);
+  if (face !== null && face <= faces.length){ const k = nums.indexOf(face); [nums[k], nums[sim.top]] = [nums[sim.top], nums[k]]; }
+  else nums[sim.top] = fin;
+  const die = buildDie(D, g, faces, nums); die.scale.setScalar(scale);
   r.classList.remove('flash'); r.classList.add('rolling'); document.body.classList.add('rolling'); t.textContent = '·';
   D.cv.classList.add('on');
-  const T_ROLL = 2400, T_SETTLE = 500, T_HOLD = 900, T_DROP = 550, t0 = performance.now();
-  let last = t0, qSettle = null;
-  const dq = new T.Quaternion();
+  const n = sim.frames.length, T_ROLL = n / 60 * 1000, T_HOLD = Math.max(1000, 3000 - T_ROLL), T_DROP = 550, t0 = performance.now();
+  const setFrame = fr => { die.position.set(fr[0], fr[1], fr[2]); die.quaternion.set(fr[3], fr[4], fr[5], fr[6]); };
+  const rest = sim.frames[n - 1];
   const frame = now => {
-    const e = now - t0, dt = Math.min(50, now - last) / 1000; last = now;
+    const e = Math.max(0, now - t0);
     if (e < T_ROLL){
-      const p = e / T_ROLL, ease = 1 - Math.pow(1 - p, 3);
-      die.position.lerpVectors(start, land, ease);
-      die.position.y += Math.abs(Math.sin(p * Math.PI * 3)) * 2.2 * (1 - p);
-      const w = 16 * Math.pow(1 - p, 1.6) + .6;
-      axis.applyAxisAngle(new T.Vector3(0, 1, 0), dt * .7).normalize();
-      dq.setFromAxisAngle(axis, w * dt); die.quaternion.premultiply(dq);
-    } else if (e < T_ROLL + T_SETTLE){
-      if (!qSettle) qSettle = die.quaternion.clone();
-      const p = (e - T_ROLL) / T_SETTLE, k = 1 - Math.pow(1 - p, 3);
-      die.position.copy(land);
-      die.quaternion.copy(qSettle).slerp(die.userData.target, k);
-    } else if (e < T_ROLL + T_SETTLE + T_HOLD){
-      const p = (e - T_ROLL - T_SETTLE) / T_HOLD;
-      die.quaternion.copy(die.userData.target);
-      die.scale.setScalar(S * (1 + .14 * Math.sin(Math.min(1, p * 2) * Math.PI)));
+      const k = Math.min(n - 1, Math.floor(e / 1000 * 60));
+      setFrame(sim.frames[k]);
+    } else if (e < T_ROLL + T_HOLD){
+      const p = (e - T_ROLL) / T_HOLD;
+      setFrame(rest);
+      die.scale.setScalar(scale * (1 + .12 * Math.sin(Math.min(1, p * 2) * Math.PI)));
       die.userData.mat.emissive.setRGB(.16 + .25 * Math.sin(p * Math.PI), .02 + .08 * Math.sin(p * Math.PI), 0);
-    } else if (e < T_ROLL + T_SETTLE + T_HOLD + T_DROP){
-      const p = (e - T_ROLL - T_SETTLE - T_HOLD) / T_DROP, k = p * p, b = t.getBoundingClientRect();
-      die.position.lerpVectors(land, toW(b.left + b.width / 2, b.top + b.height / 2), k);
-      die.scale.setScalar(S * (1 - .7 * k));
+    } else if (e < T_ROLL + T_HOLD + T_DROP){
+      const p = (e - T_ROLL - T_HOLD) / T_DROP, k = p * p, bx = t.getBoundingClientRect();
+      const dest = onGround(bx.left + bx.width / 2, bx.top + bx.height / 2, rest[1]);
+      die.position.set(rest[0] + (dest.x - rest[0]) * k, rest[1], rest[2] + (dest.z - rest[2]) * k);
+      die.scale.setScalar(scale * (1 - .7 * k));
     } else {
       D.cv.classList.remove('on'); D.ren.clear();
       t.textContent = fin; r.classList.remove('rolling'); document.body.classList.remove('rolling');
@@ -2291,7 +2318,7 @@ let rollTimer = null, rollRaf = 0;
 function rollAnim(r, t, l){
   clearTimeout(rollTimer); cancelAnimationFrame(rollRaf);
   const m = /(\d*)d(\d+)/.exec(l.detail || ''), sides = m ? (+m[2] === 100 ? 10 : +m[2]) : 20;
-  if (window.THREE){
+  if (window.THREE && window.CANNON){
     try {
       // the die shows its natural roll when a single die was thrown, otherwise the total
       const det = l.detail || '', dv = /^d20 (vant\.|svant\.)? ?\[(\d+)(?:, (\d+))?\]/.exec(det), groups = det.match(/\d*d\d+\[/g) || [];
