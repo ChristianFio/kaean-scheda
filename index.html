@@ -201,6 +201,12 @@ button.fact{border:1px solid var(--ink-2);background:rgba(255,250,235,.6)}
 .open .side{grid-row:1/3;grid-column:2;display:grid;justify-items:end;gap:1px;font-size:.84rem;color:var(--ink-2);line-height:1.25;text-align:right}
 .open .side b{font-weight:500;color:var(--ink)}
 .cbadge{display:inline-grid;place-items:center;width:19px;height:19px;margin-left:7px;border-radius:50%;background:var(--gilt);color:#1f1605;font-size:.74rem;font-weight:700;vertical-align:2px}
+.sbadge{display:inline-grid;place-items:center;height:19px;padding:0 6px;margin-left:7px;border-radius:10px;font-size:.62rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;vertical-align:2px}
+.sbadge.sb-slot{background:#2f4a6b;color:#eef3fb}
+.sbadge.sb-free{background:#3f6b3a;color:#f1f8ef}
+.ptag{margin-left:8px;padding:2px 8px;border-radius:10px;font-family:var(--body);font-size:.68rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;vertical-align:3px;white-space:nowrap}
+.ptag.pt-free{background:#3f6b3a;color:#f1f8ef}
+.ptag.pt-slot{background:#2f4a6b;color:#eef3fb}
 .bbadge{display:inline-grid;place-items:center;min-width:24px;height:19px;padding:0 4px;margin-left:7px;border-radius:10px;background:var(--wax);color:#fbf1dc;font-size:.66rem;font-weight:700;letter-spacing:.04em;vertical-align:2px}
 .rbadge{display:inline-grid;place-items:center;width:19px;height:19px;margin-left:7px;border-radius:4px;border:1.5px solid var(--wax);color:var(--wax);font-size:.72rem;font-weight:700;vertical-align:2px}
 .src-f{color:var(--wax)}.src-t{color:var(--ivy)}
@@ -1480,7 +1486,7 @@ async function flush(){
 // External sync (Firebase Realtime Database REST) for the public link.
 const FB_URL = 'https://kaean-scheda-default-rtdb.europe-west1.firebasedatabase.app';
 // Installed app: check whether a newer page was published and offer a reload
-const BUILD = '2026-12-13m';
+const BUILD = '2026-12-13n';
 let updAt = 0;
 function checkUpdate(){
   if (location.protocol === 'file:' || Date.now() - updAt < 60000) return;
@@ -1691,7 +1697,7 @@ function renderNav(){
 function cdPanel(){
   const off = S.cd >= CD_MAX ? ' disabled' : '';
   return `<div class="panel">
-    <h2><span>Canalizzare Divinità</span><small>${CD_MAX - S.cd} su ${CD_MAX}</small></h2>
+    <h2><span>Canalizzare Divinità<span class="ptag pt-free" title="Non consuma slot di incantesimo">senza slot</span></span><small>${CD_MAX - S.cd} su ${CD_MAX}</small></h2>
     <div class="resline"><div class="rl"><div class="rt"><b>Usi</b>${rinfo('cd')}</div><div class="muted">1 torna con il riposo breve</div></div><div class="seals">${cdSeals()}</div></div>
     <div class="resline"><div class="rl"><div class="rt"><b>Scintilla Divina</b>${rinfo('spark')}</div><div class="muted">2d8${fmt(M.sag)} entro 9 m</div></div><div class="btns"><button class="btn sm heal" data-a="spark-heal"${off}>Cura</button><button class="btn sm primary" data-a="spark-dmg"${off}>Danno</button></div></div>
     <div class="resline"><div class="rl"><div class="rt"><b>Scacciare Non Morti</b>${rinfo('turn')}</div><div class="muted">Entro 9 m, con Bruciare</div></div><button class="btn sm primary" data-a="turn"${off}>Tira ${M.sag}d8</button></div>
@@ -1787,7 +1793,7 @@ function combatSpells(){
   const list = SPELLS.filter(s => s.l > 0 && isPrep(s) && econOf(s));
   const groups = [['bonus','Con l\'azione bonus'],['action','Con l\'azione'],['reaction','Con la reazione']];
   return `<div class="panel">
-    <h2>Incantesimi preparati <small>${slotsLeft(1)}/${slotsLeft(2)}/${slotsLeft(3)}/${slotsLeft(4)} slot</small></h2>
+    <h2><span>Incantesimi preparati<span class="ptag pt-slot">usano slot</span></span><small>${slotsLeft(1)}/${slotsLeft(2)}/${slotsLeft(3)}/${slotsLeft(4)} liberi</small></h2>
     ${groups.map(([k, t]) => { const xs = list.filter(s => econOf(s) === k); return xs.length ? `<h3>${t}</h3>${xs.map(spellHtml).join('')}` : ''; }).join('')}
     <p class="muted">Tocca un incantesimo per scegliere lo slot e lanciarlo. Quelli che richiedono più tempo, come Preghiera di Guarigione, sono in Magia.</p>
   </div>`;
@@ -1808,7 +1814,7 @@ function renderCombat(){
     ${S.death.s >= 3 ? '<p style="margin:10px 0 0">Stabile.</p>' : ''}${S.death.f >= 3 ? '<p style="margin:10px 0 0"><b>Kaean è morto.</b> Serve Rinascita entro 1 minuto.</p>' : ''}
   </div>` : ''}
   <div class="panel">
-    <h2>Attacchi <button class="btn sm" data-a="init">Iniziativa ${fmt(M.des)}</button></h2>
+    <h2><span>Attacchi<span class="ptag pt-free" title="Non consuma slot di incantesimo">senza slot</span></span><button class="btn sm" data-a="init">Iniziativa ${fmt(M.des)}</button></h2>
     ${S.conc ? `<div class="alert"><span>Concentrazione su <b>${esc(S.conc)}</b></span><div class="btns">${S.concCheck ? `<button class="btn sm primary" data-a="concsave">TS Cos CD ${S.concCheck}, vantaggio</button><button class="btn sm" data-a="concclear">Ignora</button>` : ''}<button class="btn sm" data-a="concend">Termina</button></div></div>` : ''}
     <div class="atk">
       <div class="atk-h"><b>Martello da guerra</b><span class="muted">mischia, versatile ${wdmg('1d10')}</span></div>
@@ -1832,7 +1838,7 @@ function renderCombat(){
   ${cdPanel()}
   ${slotPanel()}
   <div class="panel">
-    <h2>Cure e risorse</h2>
+    <h2><span>Cure e risorse<span class="ptag pt-free" title="Non consuma slot di incantesimo">senza slot</span></span></h2>
     ${pots.map(it => `<div class="resline"><div class="rl"><b>${esc(it.n)}</b><div class="muted">Azione bonus, ne hai ${it.q}</div></div><button class="btn sm heal" data-a="drink" data-id="${it.id}">Bevi ${POTIONS[it.n]}</button></div>`).join('')}
     <div class="resline"><div class="rl"><div class="rt"><b>Cura Arborea</b>${rinfo('arborea')}</div><div class="muted">${S.arborea ? 'Usata, torna con il riposo lungo' : 'Azione bonus, una volta al giorno'}</div></div><button class="btn sm heal" data-a="arborea"${S.arborea ? ' disabled' : ''}>Cura 3d10</button></div>
     <div class="resline"><div class="rl"><div class="rt"><b>Dadi Vita</b>${rinfo('hd')}</div><div class="muted">${HD_MAX - S.hd} su ${HD_MAX}</div></div><button class="btn sm" data-a="hd"${S.hd >= HD_MAX ? ' disabled' : ''}>Spendi 1d8+${M.cos}</button></div>
@@ -1866,6 +1872,7 @@ function renderSheet(){
     <div class="rowwrap"><button class="row on" data-a="tool"><span class="dot on"></span><span>Strumenti da Inventore <span class="muted">Int</span></span><span class="val">${fmt(M.int + PB)}</span></button><button class="info" data-a="skillinfo" data-i="-1" aria-label="Dettagli di Strumenti da Inventore"></button></div></div>
   </div>`;
 }
+const slotBadge = sp => sp.l === 0 ? '<span class="sbadge sb-free" title="Trucchetto: non consuma slot">gratis</span>' : '<span class="sbadge sb-slot" title="Consuma uno slot di incantesimo">slot</span>';
 function spellHtml(sp){
   const open = openSpell === sp.id;
   let body = '';
@@ -1895,7 +1902,7 @@ function spellHtml(sp){
   }
   const kind = [sp.dom && 'Dominio', sp.r && 'Rituale'].filter(Boolean).join(', ');
   return `<div class="spell${open ? ' is-open' : ''}"><button class="open" data-a="spopen" data-id="${sp.id}" aria-expanded="${open ? 'true' : 'false'}">
-    <span class="nm">${sp.n}${econOf(sp) === 'bonus' ? '<span class="bbadge" title="Azione bonus" aria-label="Azione bonus">AB</span>' : ''}${sp.c ? '<span class="cbadge" title="Concentrazione" aria-label="Concentrazione">C</span>' : ''}${sp.r ? '<span class="rbadge" title="Rituale: senza slot" aria-label="Rituale">R</span>' : ''}</span>
+    <span class="nm">${sp.n}${slotBadge(sp)}${econOf(sp) === 'bonus' ? '<span class="bbadge" title="Azione bonus" aria-label="Azione bonus">AB</span>' : ''}${sp.c ? '<span class="cbadge" title="Concentrazione" aria-label="Concentrazione">C</span>' : ''}${sp.r ? '<span class="rbadge" title="Rituale: senza slot" aria-label="Rituale">R</span>' : ''}</span>
     <span class="side"><span class="${sp.dom ? 'src-f' : ''}">${kind}</span></span>
     <span class="meta">${esc(sp.t.replace(/ • /g, ', '))}</span></button>${body}</div>`;
 }
@@ -1904,7 +1911,7 @@ function renderSpells(){
   document.getElementById('tab-spells').innerHTML = `
     ${slotPanel()}
     ${cdPanel()}
-    <div class="panel span2"><p class="muted" style="margin:0">CD ${DC}, attacco ${fmt(SPELL_ATK)}. Tocca un incantesimo per lanciarlo. Il segno AB indica un incantesimo da lanciare con l'azione bonus. Il cerchio con la C indica la concentrazione. Il riquadro con la R indica un rituale: se è preparato puoi lanciarlo senza slot, impiegando 10 minuti in più. Gli incantesimi preparati si cambiano nel Grimorio dopo un riposo lungo.</p></div>
+    <div class="panel span2"><p class="muted" style="margin:0">CD ${DC}, attacco ${fmt(SPELL_ATK)}. Tocca un incantesimo per lanciarlo. SLOT (blu) consuma uno slot di incantesimo, GRATIS (verde) è un trucchetto che non ne consuma. Il segno AB indica un incantesimo da lanciare con l'azione bonus. Il cerchio con la C indica la concentrazione. Il riquadro con la R indica un rituale: se è preparato puoi lanciarlo senza slot, impiegando 10 minuti in più. Gli incantesimi preparati si cambiano nel Grimorio dopo un riposo lungo.</p></div>
     ${groups.map(([L, t, note]) => `<div class="panel"><h2>${t} <small>${note}</small></h2>${SPELLS.filter(s => s.l === L && isPrep(s)).map(spellHtml).join('')}</div>`).join('')}`;
 }
 function renderGrim(){
@@ -1914,7 +1921,7 @@ function renderGrim(){
     if (sp.l === 0) st = sp.x ? '<span class="kind">salendo di livello</span>' : '<span class="kind">conosciuto</span>';
     else if (sp.dom) st = '<span class="kind src-f">dominio</span>';
     else { const on = prep.includes(sp.id); st = `<button class="btn sm${on ? ' primary' : ''}" data-a="prep" data-id="${sp.id}" aria-pressed="${on ? 'true' : 'false'}"${!on && n >= PREP_MAX ? ' disabled' : ''}>${on ? 'Preparato ✓' : 'Prepara'}</button>`; }
-    return `<div class="grow"><div class="rl"><div class="rt"><b>${sp.n}</b>${econOf(sp) === 'bonus' ? '<span class="bbadge" title="Azione bonus" aria-label="Azione bonus">AB</span>' : ''}${sp.c ? '<span class="cbadge" title="Concentrazione" aria-label="Concentrazione" style="margin-left:0">C</span>' : ''}${sp.r ? '<span class="rbadge" style="margin-left:0" title="Rituale: senza slot" aria-label="Rituale">R</span>' : ''}${sinfo(sp)}</div><div class="muted">${sp.r ? 'Rituale: senza slot se è preparato. ' : ''}${esc(sp.d)}</div></div>${st}</div>`;
+    return `<div class="grow"><div class="rl"><div class="rt"><b>${sp.n}</b>${slotBadge(sp)}${econOf(sp) === 'bonus' ? '<span class="bbadge" title="Azione bonus" aria-label="Azione bonus">AB</span>' : ''}${sp.c ? '<span class="cbadge" title="Concentrazione" aria-label="Concentrazione" style="margin-left:0">C</span>' : ''}${sp.r ? '<span class="rbadge" style="margin-left:0" title="Rituale: senza slot" aria-label="Rituale">R</span>' : ''}${sinfo(sp)}</div><div class="muted">${sp.r ? 'Rituale: senza slot se è preparato. ' : ''}${esc(sp.d)}</div></div>${st}</div>`;
   };
   const lv = [[0,'Trucchetti'],[1,'1° livello'],[2,'2° livello'],[3,'3° livello'],[4,'4° livello']];
   document.getElementById('tab-grim').innerHTML = `<div class="panel span2" id="grimoire">
