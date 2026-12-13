@@ -56,6 +56,8 @@ li{margin:0 0 5px}
 .brand h1{margin:0;font-family:var(--deco);font-weight:400;font-size:2.7rem;line-height:.95;text-shadow:0 0 18px rgba(134,20,20,.8),0 2px 0 #000}
 .brand p{margin:5px 0 0;font-style:italic;font-size:.95rem;line-height:1.25;color:rgba(233,220,192,.85);text-shadow:0 1px 3px #000}
 
+.updbar{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100% - 24px);padding:8px 10px 8px 14px;border:1px solid var(--gilt-hi);border-radius:10px;background:#140c10;color:var(--bone);box-shadow:0 8px 24px rgba(0,0,0,.6)}
+.updbar[hidden]{display:none}
 .vbar{
   position:sticky;top:0;z-index:30;display:grid;grid-template-columns:minmax(0,1fr) auto auto auto auto;gap:6px;
   padding:max(8px,env(safe-area-inset-top,0px)) 10px 8px;color:var(--bone);
@@ -513,6 +515,7 @@ ol.notes{list-style:none;margin:0;padding:0;counter-reset:nt}
   </nav>
   <div class="vbar" id="vbar"></div>
 </div>
+<div class="updbar" id="updbar" role="status" hidden><span>Nuova versione della scheda</span><button class="btn sm primary" data-a="appreload">Aggiorna</button></div>
 <div class="recbar" id="recbar" role="status" aria-live="polite" hidden></div>
 
 <main>
@@ -1462,6 +1465,20 @@ async function flush(){
 }
 // External sync (Firebase Realtime Database REST) for the public link.
 const FB_URL = 'https://kaean-scheda-default-rtdb.europe-west1.firebasedatabase.app';
+// Installed app: check whether a newer page was published and offer a reload
+const BUILD = '2026-12-13a';
+let updAt = 0;
+function checkUpdate(){
+  if (location.protocol === 'file:' || Date.now() - updAt < 60000) return;
+  updAt = Date.now();
+  fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '')
+    .then(t => { const m = t.match(/const BUILD = '([^']+)'/); if (m && m[1] !== BUILD) document.getElementById('updbar').hidden = false; })
+    .catch(() => {});
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+window.addEventListener('focus', checkUpdate);
+setInterval(checkUpdate, 15 * 60000);
+setTimeout(checkUpdate, 3000);
 function fbDoc(url){
   const snap = d => ({exists: d != null, data: () => d, metadata: {hasPendingWrites: false}});
   return {
@@ -2282,6 +2299,7 @@ document.addEventListener('click', e => {
     case 'fullscreen': toggleFs(); break;
     case 'close': closeSheet(); render(); break;
     case 'qnote': openSheet('qnote'); break;
+    case 'appreload': location.replace(location.pathname + '?v=' + Date.now()); break;
     case 'chronload': loadChron(true); renderChron(); break;
     case 'chronf': chronFilter = b.dataset.f; document.querySelectorAll('[data-a="chronf"]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); document.getElementById('chronpeople').innerHTML = chronPeople(); break;
     case 'txadd': coinTx(1); break;
