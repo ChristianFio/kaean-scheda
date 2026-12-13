@@ -292,6 +292,7 @@ details.fold[open] > summary{margin-bottom:12px}
 .dice3d{position:fixed;left:0;top:0;z-index:200;pointer-events:none;opacity:0;transition:opacity .15s}
 .dice3d.on{opacity:1}
 .dicefly.land{filter:drop-shadow(0 0 14px rgba(231,199,122,.75)) drop-shadow(0 6px 10px rgba(0,0,0,.55))}
+.result.rolling .fol{pointer-events:none}
 .result.rolling .det,.result.rolling .fol,.result.rolling .rturn,.last.rolling .muted{opacity:0}
 .last.rolling .sealn{animation:jitter .09s linear infinite}
 body.rolling #logl li:first-child{opacity:0}
@@ -1479,7 +1480,7 @@ async function flush(){
 // External sync (Firebase Realtime Database REST) for the public link.
 const FB_URL = 'https://kaean-scheda-default-rtdb.europe-west1.firebasedatabase.app';
 // Installed app: check whether a newer page was published and offer a reload
-const BUILD = '2026-12-13j';
+const BUILD = '2026-12-13k';
 let updAt = 0;
 function checkUpdate(){
   if (location.protocol === 'file:' || Date.now() - updAt < 60000) return;
@@ -2650,8 +2651,12 @@ document.addEventListener('click', e => {
     case 'dsucc': S.death.s = S.death.s > i ? i : i + 1; commit(); break;
     case 'dfail': S.death.f = S.death.f > i ? i : i + 1; commit(); break;
     case 'deathroll': {
-      const r = rnd(20);
-      let txt = `d20 [${r}]`;
+      // Beacon of Hope and the like: advantage chosen in the dice panel applies here too
+      const a = rnd(20), b2 = rnd(20), md = useInsp && S.insp > 0 ? 'adv' : rollMode;
+      if (useInsp && S.insp > 0) S.insp -= 1;
+      useInsp = false; rollMode = 'norm';
+      const r = md === 'adv' ? Math.max(a, b2) : md === 'dis' ? Math.min(a, b2) : a;
+      let txt = md === 'norm' ? `d20 [${a}]` : `d20 ${md === 'adv' ? 'vant.' : 'svant.'} [${a}, ${b2}]`;
       if (r === 20){ S.hp.cur = 1; S.death = {s:0,f:0}; txt += ' • 20 naturale: torni a 1 PF'; }
       else if (r === 1){ S.death.f = Math.min(3, S.death.f + 2); txt += ' • 1 naturale: due fallimenti'; }
       else if (r >= 10){ S.death.s = Math.min(3, S.death.s + 1); txt += ' • successo'; }
