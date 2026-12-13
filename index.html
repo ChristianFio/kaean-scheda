@@ -289,6 +289,8 @@ details.fold[open] > summary{margin-bottom:12px}
 .result.flash .sealn{animation:stamp .34s cubic-bezier(.2,.9,.3,1.25)}
 .dicefly{position:fixed;left:0;top:0;z-index:200;width:84px;height:84px;pointer-events:none;opacity:0;will-change:transform,opacity;filter:drop-shadow(0 6px 10px rgba(0,0,0,.55))}
 .dicefly svg{display:block;width:100%;height:100%}
+.dice3d{position:fixed;left:0;top:0;z-index:200;pointer-events:none;opacity:0;transition:opacity .15s}
+.dice3d.on{opacity:1}
 .dicefly.land{filter:drop-shadow(0 0 14px rgba(231,199,122,.75)) drop-shadow(0 6px 10px rgba(0,0,0,.55))}
 .result.rolling .det,.result.rolling .fol,.result.rolling .rturn,.last.rolling .muted{opacity:0}
 .last.rolling .sealn{animation:jitter .09s linear infinite}
@@ -1477,7 +1479,7 @@ async function flush(){
 // External sync (Firebase Realtime Database REST) for the public link.
 const FB_URL = 'https://kaean-scheda-default-rtdb.europe-west1.firebasedatabase.app';
 // Installed app: check whether a newer page was published and offer a reload
-const BUILD = '2026-12-13e';
+const BUILD = '2026-12-13f';
 let updAt = 0;
 function checkUpdate(){
   if (location.protocol === 'file:' || Date.now() - updAt < 60000) return;
@@ -2130,10 +2132,176 @@ function dieSvg(sides){
   const face = DIE_FACE[sides] || DIE_FACE[20], ty = sides === 4 ? 72 : sides === 10 ? 50 : sides === 8 ? 58 : 60;
   return `<svg viewBox="0 0 100 100"><style>polygon,rect{fill:#8a1a1a;stroke:#e7c77a;stroke-width:3;stroke-linejoin:round}.i{fill:#a52727;stroke-width:2.5}.e{fill:none;stroke:#e7c77a;stroke-width:2}</style>${face}<text id="dfnum" x="50" y="${ty}" text-anchor="middle" font-size="26" font-weight="700" fill="#f8ebc8" font-family="Georgia,serif"></text></svg>`;
 }
+// 3D dice: three.js is loaded lazily; without it the flat animation is used
+const THREE_URL = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+let threeP = null, d3 = null;
+function loadThree(){
+  if (window.THREE) return Promise.resolve(window.THREE);
+  if (!threeP) threeP = new Promise((ok, ko) => {
+    const s = document.createElement('script'); s.src = THREE_URL; s.async = true;
+    s.onload = () => window.THREE ? ok(window.THREE) : ko(); s.onerror = () => { threeP = null; ko(); };
+    document.head.appendChild(s);
+  });
+  return threeP;
+}
+setTimeout(() => loadThree().catch(() => {}), 2500);
+
+function d10Geometry(T){
+  const h = 1.05, e = .11, pos = [], top = [0, h, 0], bot = [0, -h, 0];
+  const U = j => { const a = j * Math.PI * 2 / 5; return [Math.cos(a), e, Math.sin(a)]; };
+  const L = j => { const a = (j + .5) * Math.PI * 2 / 5; return [Math.cos(a), -e, Math.sin(a)]; };
+  const tri = (a, b, c) => pos.push(...a, ...b, ...c);
+  for (let j = 0; j < 5; j++){
+    tri(top, U(j + 1), L(j)); tri(top, L(j), U(j));
+    tri(bot, L(j), U(j + 1)); tri(bot, U(j + 1), L(j + 1));
+  }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+  return g;
+}
+function dieGeometry(T, sides){
+  const g = sides === 4 ? new T.TetrahedronGeometry(1.15) : sides === 6 ? new T.BoxGeometry(1.25, 1.25, 1.25)
+    : sides === 8 ? new T.OctahedronGeometry(1.05) : sides === 10 ? d10Geometry(T)
+    : sides === 12 ? new T.DodecahedronGeometry(1.05) : new T.IcosahedronGeometry(1.08);
+  return g.index ? g.toNonIndexed() : g;
+}
+// Group triangles into logical faces by their normal
+function dieFaces(T, g){
+  const p = g.attributes.position, faces = [];
+  for (let i = 0; i < p.count; i += 3){
+    const a = new T.Vector3().fromBufferAttribute(p, i), b = new T.Vector3().fromBufferAttribute(p, i + 1), c = new T.Vector3().fromBufferAttribute(p, i + 2);
+    const n = new T.Vector3().subVectors(c, b).cross(new T.Vector3().subVectors(a, b)).normalize();
+    let f = faces.find(f => f.n.dot(n) > .97);
+    if (!f){ f = {n: n.clone(), pts: []}; faces.push(f); }
+    [a, b, c].forEach(v => { if (!f.pts.some(q => q.distanceTo(v) < 1e-4)) f.pts.push(v); });
+  }
+  faces.forEach(f => {
+    f.c = f.pts.reduce((s, v) => s.add(v), new T.Vector3()).divideScalar(f.pts.length);
+    f.r = Math.min(...f.pts.map(v => v.distanceTo(f.c)));
+    let far = f.pts.reduce((m, v) => v.distanceTo(f.c) > m.distanceTo(f.c) ? v : m, f.pts[0]);
+    if (f.pts.length === 4){ const nb = f.pts.filter(v => v !== far).reduce((m, v) => v.distanceTo(far) < m.distanceTo(far) ? v : m); far = far.clone().add(nb).multiplyScalar(.5); }
+    f.up = new T.Vector3().subVectors(far, f.c).projectOnPlane(f.n).normalize();
+  });
+  return faces;
+}
+function numTex(T, txt){
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d');
+  x.font = `700 ${String(txt).length > 2 ? 52 : 70}px Georgia,serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillStyle = '#f8ebc8'; x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 6; x.fillText(txt, 64, 70);
+  if (txt === 6 || txt === 9){ x.fillRect(44, 104, 40, 6); }
+  const t = new T.CanvasTexture(c); t.anisotropy = 4; return t;
+}
+function setupD3(T){
+  if (d3) return d3;
+  const cv = document.createElement('canvas'); cv.className = 'dice3d'; cv.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(cv);
+  const ren = new T.WebGLRenderer({canvas: cv, alpha: true, antialias: true});
+  ren.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(35, 1, .1, 100);
+  cam.position.set(0, 0, 10);
+  scene.add(new T.AmbientLight(0xffffff, .45));
+  const key = new T.DirectionalLight(0xfff1d6, 1.1); key.position.set(3, 5, 8); scene.add(key);
+  const rim = new T.PointLight(0xd9a441, .8, 30); rim.position.set(-4, -2, 5); scene.add(rim);
+  d3 = {T, cv, ren, scene, cam, die: null};
+  return d3;
+}
+function buildDie(D, sides, fin, multi){
+  const T = D.T;
+  if (D.die){ D.scene.remove(D.die); D.die.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material){ if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
+  const g = dieGeometry(T, sides), faces = dieFaces(T, g), grp = new T.Group();
+  const mat = new T.MeshStandardMaterial({color: 0x8a1a1a, roughness: .45, metalness: .25, flatShading: true, emissive: 0x2a0000});
+  grp.add(new T.Mesh(g, mat));
+  grp.add(new T.LineSegments(new T.EdgesGeometry(g, 20), new T.LineBasicMaterial({color: 0xe7c77a})));
+  const n = faces.length;
+  let target = 0;
+  faces.forEach((f, i) => { f.num = i + 1; });
+  if (!multi && fin >= 1 && fin <= n) target = fin - 1;
+  else faces[0].num = fin;
+  faces.forEach(f => {
+    const s = Math.max(.32, f.r * (String(f.num).length > 2 ? 1.5 : 1.25));
+    const lab = new T.Mesh(new T.PlaneGeometry(s, s), new T.MeshBasicMaterial({map: numTex(T, f.num), transparent: true, depthWrite: false}));
+    lab.position.copy(f.c).addScaledVector(f.n, .012);
+    const m = new T.Matrix4();
+    const z = f.n.clone(), y = f.up.clone(), x = new T.Vector3().crossVectors(y, z);
+    m.makeBasis(x, y, z); lab.quaternion.setFromRotationMatrix(m);
+    grp.add(lab);
+  });
+  // orientation that shows the target face to the camera, upright
+  const f = faces[target], q1 = new T.Quaternion().setFromUnitVectors(f.n, new T.Vector3(0, 0, 1));
+  const up = f.up.clone().applyQuaternion(q1), q2 = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), Math.atan2(up.x, up.y));
+  const tilt = new T.Quaternion().setFromEuler(new T.Euler(-.32, .38, 0));
+  grp.userData.target = tilt.multiply(q2.multiply(q1));
+  grp.userData.mat = mat;
+  D.scene.add(grp); D.die = grp;
+  return grp;
+}
+function roll3d(r, t, l, fin, sides, face){
+  const D = setupD3(window.THREE), T = D.T;
+  const W = innerWidth, H = innerHeight;
+  D.ren.setSize(W, H, false); D.cv.style.width = W + 'px'; D.cv.style.height = H + 'px';
+  D.cam.aspect = W / H; D.cam.updateProjectionMatrix();
+  const visH = 2 * 10 * Math.tan(T.MathUtils.degToRad(17.5)), visW = visH * D.cam.aspect;
+  const toW = (px, py) => new T.Vector3((px / W - .5) * visW, -(py / H - .5) * visH, 0);
+  const die = buildDie(D, sides, face === null ? fin : face, face === null), S = Math.min(.62, Math.max(.42, 150 / (H / visH) / 1.1 * .5 * 1.6));
+  die.scale.setScalar(S);
+  const start = toW(W + 120, H * .18), land = toW(W / 2, H * .4);
+  const axis = new T.Vector3(Math.random() - .5, Math.random() - .5, Math.random() - .5).normalize();
+  const spin = new T.Quaternion().setFromEuler(new T.Euler(Math.random() * 6, Math.random() * 6, Math.random() * 6));
+  die.quaternion.copy(spin);
+  r.classList.remove('flash'); r.classList.add('rolling'); document.body.classList.add('rolling'); t.textContent = '·';
+  D.cv.classList.add('on');
+  const T_ROLL = 2400, T_SETTLE = 500, T_HOLD = 900, T_DROP = 550, t0 = performance.now();
+  let last = t0, qSettle = null;
+  const dq = new T.Quaternion();
+  const frame = now => {
+    const e = now - t0, dt = Math.min(50, now - last) / 1000; last = now;
+    if (e < T_ROLL){
+      const p = e / T_ROLL, ease = 1 - Math.pow(1 - p, 3);
+      die.position.lerpVectors(start, land, ease);
+      die.position.y += Math.abs(Math.sin(p * Math.PI * 3)) * 2.2 * (1 - p);
+      const w = 16 * Math.pow(1 - p, 1.6) + .6;
+      axis.applyAxisAngle(new T.Vector3(0, 1, 0), dt * .7).normalize();
+      dq.setFromAxisAngle(axis, w * dt); die.quaternion.premultiply(dq);
+    } else if (e < T_ROLL + T_SETTLE){
+      if (!qSettle) qSettle = die.quaternion.clone();
+      const p = (e - T_ROLL) / T_SETTLE, k = 1 - Math.pow(1 - p, 3);
+      die.position.copy(land);
+      die.quaternion.copy(qSettle).slerp(die.userData.target, k);
+    } else if (e < T_ROLL + T_SETTLE + T_HOLD){
+      const p = (e - T_ROLL - T_SETTLE) / T_HOLD;
+      die.quaternion.copy(die.userData.target);
+      die.scale.setScalar(S * (1 + .14 * Math.sin(Math.min(1, p * 2) * Math.PI)));
+      die.userData.mat.emissive.setRGB(.16 + .25 * Math.sin(p * Math.PI), .02 + .08 * Math.sin(p * Math.PI), 0);
+    } else if (e < T_ROLL + T_SETTLE + T_HOLD + T_DROP){
+      const p = (e - T_ROLL - T_SETTLE - T_HOLD) / T_DROP, k = p * p, b = t.getBoundingClientRect();
+      die.position.lerpVectors(land, toW(b.left + b.width / 2, b.top + b.height / 2), k);
+      die.scale.setScalar(S * (1 - .7 * k));
+    } else {
+      D.cv.classList.remove('on'); D.ren.clear();
+      t.textContent = fin; r.classList.remove('rolling'); document.body.classList.remove('rolling');
+      void r.offsetWidth; r.classList.add('flash'); return;
+    }
+    D.ren.render(D.scene, D.cam);
+    rollRaf = requestAnimationFrame(frame);
+  };
+  rollRaf = requestAnimationFrame(frame);
+}
+
 let rollTimer = null, rollRaf = 0;
 function rollAnim(r, t, l){
   clearTimeout(rollTimer); cancelAnimationFrame(rollRaf);
   const m = /(\d*)d(\d+)/.exec(l.detail || ''), sides = m ? (+m[2] === 100 ? 10 : +m[2]) : 20;
+  if (window.THREE){
+    try {
+      // the die shows its natural roll when a single die was thrown, otherwise the total
+      const det = l.detail || '', dv = /^d20 (vant\.|svant\.)? ?\[(\d+)(?:, (\d+))?\]/.exec(det), groups = det.match(/\d*d\d+\[/g) || [];
+      let face = null;
+      if (dv) face = dv[3] ? (dv[1] === 'vant.' ? Math.max(+dv[2], +dv[3]) : Math.min(+dv[2], +dv[3])) : +dv[2];
+      else if (groups.length === 1){ const g1 = /(\d*)d(\d+)\[(\d+)\]/.exec(det); if (g1 && (g1[1] === '' || g1[1] === '1')) face = +g1[3]; }
+      const sd = [4,6,8,10,12,20].includes(sides) ? sides : 20;
+      return roll3d(r, t, l, l.total, sd, face === null || face > sd ? null : face);
+    } catch (x) { console.warn(x); }
+  }
   const fin = l.total, top = Math.max(sides * (m && m[1] ? +m[1] : 1), Math.abs(fin) + 4);
   const fly = document.getElementById('dicefly'), S0 = 84;
   fly.innerHTML = dieSvg(sides); fly.classList.remove('land');
