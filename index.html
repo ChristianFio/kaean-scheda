@@ -1486,7 +1486,7 @@ async function flush(){
 // External sync (Firebase Realtime Database REST) for the public link.
 const FB_URL = 'https://kaean-scheda-default-rtdb.europe-west1.firebasedatabase.app';
 // Installed app: check whether a newer page was published and offer a reload
-const BUILD = '2026-12-13n';
+const BUILD = '2026-12-13o';
 let updAt = 0;
 function checkUpdate(){
   if (location.protocol === 'file:' || Date.now() - updAt < 60000) return;
@@ -1699,9 +1699,9 @@ function cdPanel(){
   return `<div class="panel">
     <h2><span>Canalizzare Divinità<span class="ptag pt-free" title="Non consuma slot di incantesimo">senza slot</span></span><small>${CD_MAX - S.cd} su ${CD_MAX}</small></h2>
     <div class="resline"><div class="rl"><div class="rt"><b>Usi</b>${rinfo('cd')}</div><div class="muted">1 torna con il riposo breve</div></div><div class="seals">${cdSeals()}</div></div>
-    <div class="resline"><div class="rl"><div class="rt"><b>Scintilla Divina</b>${rinfo('spark')}</div><div class="muted">2d8${fmt(M.sag)} entro 9 m</div></div><div class="btns"><button class="btn sm heal" data-a="spark-heal"${off}>Cura</button><button class="btn sm primary" data-a="spark-dmg"${off}>Danno</button></div></div>
-    <div class="resline"><div class="rl"><div class="rt"><b>Scacciare Non Morti</b>${rinfo('turn')}</div><div class="muted">Entro 9 m, con Bruciare</div></div><button class="btn sm primary" data-a="turn"${off}>Tira ${M.sag}d8</button></div>
-    <div class="resline"><div class="rl"><div class="rt"><b>Preservare Vita</b>${rinfo('preserve')}</div><div class="muted">Ai Sanguinanti entro 9 m</div></div><button class="btn sm heal" data-a="preserve"${off}>35 PF</button></div>
+    <div class="resline"><div class="rl"><div class="rt"><b>Scintilla Divina</b>${FREEB}${rinfo('spark')}</div><div class="muted">2d8${fmt(M.sag)} entro 9 m</div></div><div class="btns"><button class="btn sm heal" data-a="spark-heal"${off}>Cura</button><button class="btn sm primary" data-a="spark-dmg"${off}>Danno</button></div></div>
+    <div class="resline"><div class="rl"><div class="rt"><b>Scacciare Non Morti</b>${FREEB}${rinfo('turn')}</div><div class="muted">Entro 9 m, con Bruciare</div></div><button class="btn sm primary" data-a="turn"${off}>Tira ${M.sag}d8</button></div>
+    <div class="resline"><div class="rl"><div class="rt"><b>Preservare Vita</b>${FREEB}${rinfo('preserve')}</div><div class="muted">Ai Sanguinanti entro 9 m</div></div><button class="btn sm heal" data-a="preserve"${off}>35 PF</button></div>
   </div>`;
 }
 function slotPanel(){
@@ -1817,19 +1817,19 @@ function renderCombat(){
     <h2><span>Attacchi<span class="ptag pt-free" title="Non consuma slot di incantesimo">senza slot</span></span><button class="btn sm" data-a="init">Iniziativa ${fmt(M.des)}</button></h2>
     ${S.conc ? `<div class="alert"><span>Concentrazione su <b>${esc(S.conc)}</b></span><div class="btns">${S.concCheck ? `<button class="btn sm primary" data-a="concsave">TS Cos CD ${S.concCheck}, vantaggio</button><button class="btn sm" data-a="concclear">Ignora</button>` : ''}<button class="btn sm" data-a="concend">Termina</button></div></div>` : ''}
     <div class="atk">
-      <div class="atk-h"><b>Martello da guerra</b><span class="muted">mischia, versatile ${wdmg('1d10')}</span></div>
+      <div class="atk-h"><b>Martello da guerra</b>${FREEB}<span class="muted">mischia, versatile ${wdmg('1d10')}</span></div>
       <div class="atk-b"><button class="btn primary" data-a="atk">Colpire ${fmt(PB + M.for)}</button><button class="btn${lastCrit ? ' gold' : ''}" data-a="atkdmg">Danni ${wdmg('1d8')}${lastCrit ? ', dadi doppi' : ''}</button></div>
     </div>
     <div class="atk">
-      <div class="atk-h"><b>Fiamma Sacra</b>${sinfo(SPELLS.find(s => s.id === 'fiamma'))}<span class="muted">18 m, ignora la copertura</span></div>
+      <div class="atk-h"><b>Fiamma Sacra</b>${FREEB}${sinfo(SPELLS.find(s => s.id === 'fiamma'))}<span class="muted">18 m, ignora la copertura</span></div>
       <div class="atk-b"><span class="tsl">TS Des CD ${DC}</span><button class="btn primary" data-a="cantrip" data-id="fiamma">Danni 2d8${fmt(M.sag)}</button></div>
     </div>
     <div class="atk">
-      <div class="atk-h"><b>Parola Radiosa</b>${sinfo(SPELLS.find(s => s.id === 'radiosa'))}<span class="muted">nemici entro 1,5 m</span></div>
+      <div class="atk-h"><b>Parola Radiosa</b>${FREEB}${sinfo(SPELLS.find(s => s.id === 'radiosa'))}<span class="muted">nemici entro 1,5 m</span></div>
       <div class="atk-b"><span class="tsl">TS Cos CD ${DC}</span><button class="btn primary" data-a="cantrip" data-id="radiosa">Danni 2d6${fmt(M.sag)}</button></div>
     </div>
     <div class="atk">
-      <div class="atk-h"><b>Guardiani Spirituali</b>${sinfo(SPELLS.find(s => s.id === 'guardiani'))}<span class="muted">${sg ? 'attivi' : 'non attivi'}, entro 4,5 m</span></div>
+      <div class="atk-h"><b>Guardiani Spirituali</b>${sg ? FREEB : SLOTB}${sinfo(SPELLS.find(s => s.id === 'guardiani'))}<span class="muted">${sg ? 'attivi' : 'non attivi'}, entro 4,5 m</span></div>
       <div class="atk-b"><span class="tsl">TS Sag CD ${DC}</span><button class="btn${sg ? ' primary' : ''}" data-a="sgdmg">Danni ${S.sgLvl || 3}d8</button></div>
     </div>
     <p class="muted">Regola 2024: un solo slot di incantesimo per turno.</p>
@@ -1839,9 +1839,9 @@ function renderCombat(){
   ${slotPanel()}
   <div class="panel">
     <h2><span>Cure e risorse<span class="ptag pt-free" title="Non consuma slot di incantesimo">senza slot</span></span></h2>
-    ${pots.map(it => `<div class="resline"><div class="rl"><b>${esc(it.n)}</b><div class="muted">Azione bonus, ne hai ${it.q}</div></div><button class="btn sm heal" data-a="drink" data-id="${it.id}">Bevi ${POTIONS[it.n]}</button></div>`).join('')}
-    <div class="resline"><div class="rl"><div class="rt"><b>Cura Arborea</b>${rinfo('arborea')}</div><div class="muted">${S.arborea ? 'Usata, torna con il riposo lungo' : 'Azione bonus, una volta al giorno'}</div></div><button class="btn sm heal" data-a="arborea"${S.arborea ? ' disabled' : ''}>Cura 3d10</button></div>
-    <div class="resline"><div class="rl"><div class="rt"><b>Dadi Vita</b>${rinfo('hd')}</div><div class="muted">${HD_MAX - S.hd} su ${HD_MAX}</div></div><button class="btn sm" data-a="hd"${S.hd >= HD_MAX ? ' disabled' : ''}>Spendi 1d8+${M.cos}</button></div>
+    ${pots.map(it => `<div class="resline"><div class="rl"><b>${esc(it.n)}</b>${FREEB}<div class="muted">Azione bonus, ne hai ${it.q}</div></div><button class="btn sm heal" data-a="drink" data-id="${it.id}">Bevi ${POTIONS[it.n]}</button></div>`).join('')}
+    <div class="resline"><div class="rl"><div class="rt"><b>Cura Arborea</b>${FREEB}${rinfo('arborea')}</div><div class="muted">${S.arborea ? 'Usata, torna con il riposo lungo' : 'Azione bonus, una volta al giorno'}</div></div><button class="btn sm heal" data-a="arborea"${S.arborea ? ' disabled' : ''}>Cura 3d10</button></div>
+    <div class="resline"><div class="rl"><div class="rt"><b>Dadi Vita</b>${FREEB}${rinfo('hd')}</div><div class="muted">${HD_MAX - S.hd} su ${HD_MAX}</div></div><button class="btn sm" data-a="hd"${S.hd >= HD_MAX ? ' disabled' : ''}>Spendi 1d8+${M.cos}</button></div>
     <div class="resline"><div class="rl"><div class="rt"><b>Ispirazione del master</b>${rinfo('insp')}</div><div class="muted">Si usa dai Dadi</div></div><div class="stepper"><button class="btn sm" data-a="insp-" aria-label="Togli un'ispirazione">−</button><b id="insp-c">${S.insp}</b><button class="btn sm" data-a="insp+" aria-label="Aggiungi un'ispirazione">+</button></div></div>
     <div class="resline"><div class="rl"><b>Riposo</b><div class="muted">Breve o lungo</div></div><button class="btn sm" data-a="restopen">Riposa</button></div>
   </div>
@@ -1872,6 +1872,7 @@ function renderSheet(){
     <div class="rowwrap"><button class="row on" data-a="tool"><span class="dot on"></span><span>Strumenti da Inventore <span class="muted">Int</span></span><span class="val">${fmt(M.int + PB)}</span></button><button class="info" data-a="skillinfo" data-i="-1" aria-label="Dettagli di Strumenti da Inventore"></button></div></div>
   </div>`;
 }
+const FREEB = '<span class="sbadge sb-free" title="Non consuma slot">gratis</span>', SLOTB = '<span class="sbadge sb-slot" title="Consuma uno slot di incantesimo">slot</span>';
 const slotBadge = sp => sp.l === 0 ? '<span class="sbadge sb-free" title="Trucchetto: non consuma slot">gratis</span>' : '<span class="sbadge sb-slot" title="Consuma uno slot di incantesimo">slot</span>';
 function spellHtml(sp){
   const open = openSpell === sp.id;
