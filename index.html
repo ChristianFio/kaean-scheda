@@ -345,6 +345,14 @@ body.rolling #logl li:first-child{opacity:0}
 .dice{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .die{min-height:50px;border:1px solid var(--ink-2);border-radius:8px;background:rgba(255,250,235,.6);font-weight:700;font-size:1.05rem}
 .die:active{background:rgba(36,26,16,.14)}
+.die{position:relative}
+.die.on{background:rgba(138,28,28,.12);border-color:var(--wax)}
+.dcount{position:absolute;top:-7px;right:-7px;display:grid;place-items:center;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:var(--wax);color:#fbf1dc;font-size:.78rem}
+.die.clr{font-weight:600;font-size:.9rem}
+.modrow{display:flex;align-items:center;gap:8px;margin-top:10px}
+.modrow > span{flex:1}
+.modrow .btn{min-width:46px;min-height:44px}
+.modrow b{min-width:3.2ch;text-align:center;font-size:1.15rem}
 .expr{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px}
 .log{list-style:none;margin:0;padding:0}
 .log li{display:grid;grid-template-columns:2.8em minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:7px 0;border-bottom:1px dotted var(--rule);line-height:1.3}
@@ -1375,6 +1383,7 @@ let rollMode = 'norm', useInsp = false;
 let openSpell = null, spellLvl = {}, spellTarget = {};
 let lastCrit = false;
 let pendingConfirm = null, confirmTimer = null, srCount = 0;
+let pool = {}, poolMod = 0, poolDone = false;
 let sheet = null, hpBuf = '', exprVal = '', lastD20 = null, lastFollow = [], resultOpen = false, flash = false;
 let db = null, docRef = null, syncState = 'local', saving = false, saveAgain = false, saveTimer = null;
 const cur = () => TABS[tab].length > 1 ? sub[tab] : TABS[tab][0];
@@ -1486,7 +1495,7 @@ async function flush(){
 // External sync (Firebase Realtime Database REST) for the public link.
 const FB_URL = 'https://kaean-scheda-default-rtdb.europe-west1.firebasedatabase.app';
 // Installed app: check whether a newer page was published and offer a reload
-const BUILD = '2026-12-13o';
+const BUILD = '2026-12-13p';
 let updAt = 0;
 function checkUpdate(){
   if (location.protocol === 'file:' || Date.now() - updAt < 60000) return;
@@ -1873,6 +1882,12 @@ function renderSheet(){
   </div>`;
 }
 const FREEB = '<span class="sbadge sb-free" title="Non consuma slot">gratis</span>', SLOTB = '<span class="sbadge sb-slot" title="Consuma uno slot di incantesimo">slot</span>';
+// Free dice tray: taps build a formula like 2d8+1d6+4
+const poolExpr = () => {
+  const dice = Object.keys(pool).map(Number).filter(k => pool[k] > 0).sort((x, y) => y - x).map(k => `${pool[k]}d${k}`);
+  const m = poolMod ? (poolMod > 0 ? `+${poolMod}` : `${poolMod}`) : '';
+  return dice.length ? dice.join('+') + m : (poolMod ? String(poolMod) : '');
+};
 const slotBadge = sp => sp.l === 0 ? '<span class="sbadge sb-free" title="Trucchetto: non consuma slot">gratis</span>' : '<span class="sbadge sb-slot" title="Consuma uno slot di incantesimo">slot</span>';
 function spellHtml(sp){
   const open = openSpell === sp.id;
@@ -2519,7 +2534,9 @@ const SHEETS = {
     </div>
     <p class="muted" style="margin:8px 0 0">Vale per un solo tiro, poi torna normale. L'ispirazione del master dà vantaggio e +1d6.</p>
     <h3>Dadi liberi</h3>
-    <div class="dice">${[4,6,8,10,12,20,100].map(n => `<button class="die" data-die="${n}">d${n}</button>`).join('')}</div>
+    <p class="muted" style="margin:0 0 8px">Tocca i dadi per aggiungerli (più tocchi, più dadi), scegli il modificatore e premi Tira.</p>
+    <div class="dice">${[4,6,8,10,12,20,100].map(n => `<button class="die${pool[n] ? ' on' : ''}" data-die="${n}" aria-label="Aggiungi un d${n}${pool[n] ? `, ora ${pool[n]}` : ''}">d${n}${pool[n] ? `<span class="dcount">${pool[n]}</span>` : ''}</button>`).join('')}<button class="die clr" data-a="poolclear">Azzera</button></div>
+    <div class="modrow"><span>Modificatore</span><button class="btn" data-a="modm" aria-label="Togli 1">−</button><b>${poolMod ? fmt(poolMod) : '0'}</b><button class="btn" data-a="modp" aria-label="Aggiungi 1">+</button><button class="btn sm" data-a="modsag" title="Aggiunge il modificatore di Saggezza">Sag ${fmt(M.sag)}</button></div>
     <form class="expr" id="exprform"><input id="expr" value="${esc(exprVal)}" placeholder="es. 6d8+9" aria-label="Formula dei dadi" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn primary" type="submit">Tira</button></form>
     <h3>Storico</h3>
     ${S.log.length ? `<ol class="log" id="logl">${S.log.map(e => `<li><b>${esc(e.total)}</b><span>${esc(e.label)}<br><span class="muted">${esc(e.detail)}</span></span><time>${new Date(e.t).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})}</time></li>`).join('')}</ol>` : '<p class="muted">Ancora nessun tiro.</p>'}`; }
@@ -2631,7 +2648,7 @@ document.addEventListener('click', e => {
   if (b.dataset.tab){ if (tab !== b.dataset.tab){ resultOpen = false; openSpell = null; } tab = b.dataset.tab; render(); window.scrollTo(0, 0); return; }
   if (b.dataset.sub){ sub[tab] = b.dataset.sub; render(); window.scrollTo(0, 0); return; }
   if (b.dataset.mode){ rollMode = b.dataset.mode; render(); return; }
-  if (b.dataset.die){ const n = +b.dataset.die; if (n === 20) d20('d20', 0); else rollDmg(`d${n}`, `1d${n}`); return; }
+  if (b.dataset.die){ if (poolDone){ pool = {}; poolMod = 0; poolDone = false; } const n = +b.dataset.die; pool[n] = (pool[n] || 0) + 1; exprVal = poolExpr(); renderSheetUI(false); return; }
   if (b.dataset.key){ key(b.dataset.key); return; }
   const a = b.dataset.a, id = b.dataset.id, i = +b.dataset.i;
   const hpVal = () => parseInt(hpBuf, 10);
@@ -2643,6 +2660,10 @@ document.addEventListener('click', e => {
     case 'fullscreen': toggleFs(); break;
     case 'close': closeSheet(); render(); break;
     case 'qnote': openSheet('qnote'); break;
+    case 'poolclear': pool = {}; poolMod = 0; poolDone = false; exprVal = ''; renderSheetUI(false); break;
+    case 'modm': case 'modp': case 'modsag':
+      if (poolDone){ poolDone = false; }
+      poolMod += a === 'modm' ? -1 : a === 'modp' ? 1 : M.sag; exprVal = poolExpr(); renderSheetUI(false); break;
     case 'appreload': location.replace(location.pathname + '?v=' + Date.now()); break;
     case 'chronload': loadChron(true); renderChron(); break;
     case 'chronf': chronFilter = b.dataset.f; document.querySelectorAll('[data-a="chronf"]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); document.getElementById('chronpeople').innerHTML = chronPeople(); break;
@@ -2791,6 +2812,9 @@ document.addEventListener('submit', e => {
   e.preventDefault();
   if (e.target.id === 'exprform'){
     const v = exprVal.trim(); if (!v) return;
+    poolDone = true;
+    const one = /^1?d20([+-]\d+)?$/i.exec(v.replace(/\s+/g, ''));
+    if (one){ d20('d20', one[1] ? +one[1] : 0); render(); return; }
     const r = rollDmg(v, v);
     if (!r){ show('Formula non valida', '?', 'Usa il formato 2d8+3 o 1d20+7', 'fumble'); render(); }
     return;
@@ -2812,7 +2836,7 @@ document.addEventListener('submit', e => {
 });
 document.addEventListener('input', e => {
   const el = e.target;
-  if (el.id === 'expr') exprVal = el.value;
+  if (el.id === 'expr'){ exprVal = el.value; pool = {}; poolMod = 0; poolDone = false; }
   else if (el.id === 'notenew'){ try { localStorage.setItem(DRAFT_KEY, el.value); } catch (er) {} }
   else if (el.id === 'noteedit') editDraft = el.value;
   else if (el.id === 'qntext'){ qnDraft = el.value; saveQn(); }
